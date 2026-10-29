@@ -221,6 +221,11 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 
 ## 更新记录
 
+### 2026-10-29
+
+- 升级 `shared/agent-config` 共享模板：新增 `find_skill_dir` 与 `find_skill_scripts` 跨 Skill 统一查找能力（支持环境变量 `<SKILL>_SKILL_DIR`、项目级 `.agents/.claude/skills` 与全局 `~/.agents/~/.claude/skills` 优先级解析及软链跟随），补充单元测试与 GitHub 子目录依赖说明。
+- 统一 `AGENTS.md` 规范：强制要求 Python `3.13+`（`requires-python = ">=3.13"` 并通过 `uv run` 运行），新增 `$PWD/outputs/` 与 `$PWD/outputs/tmp/` 输出隔离规范、幂等性要求及中英文文档规范，并在 `.gitignore` 中忽略 `outputs/`。
+
 ### 2026-10-11
 
 - 统一 immich、jellyfin、video-analyzer 的空 API key 示例，清理 immich、jellyfin 不受支持的顶层元数据；Immich 命令提示保存在 metadata 中。
