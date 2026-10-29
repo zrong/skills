@@ -102,6 +102,65 @@ class AgentConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(TypeError, r"\[demo\]"):
                 agent_config.load_section("demo", root, cwd=root)
 
+    def test_skill_lookup_priority_and_symlink_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            cwd = repo / "sub"
+            home = root / "home"
+            cwd.mkdir(parents=True)
+            (repo / ".git").mkdir()
+
+            def make_skill(base: Path) -> Path:
+                scripts = base / "scripts"
+                scripts.mkdir(parents=True, exist_ok=True)
+                (base / "SKILL.md").write_text("---\nname: object-storage\n---\n", encoding="utf-8")
+                (scripts / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+                return scripts.resolve()
+
+            global_scripts = make_skill(home / ".agents" / "skills" / "object-storage")
+            found = agent_config.find_skill_scripts(
+                "object-storage",
+                cwd=cwd,
+                home=home,
+                env={},
+            )
+            self.assertEqual(found, global_scripts)
+
+            # Repo-level .agents symlink overrides global
+            real_repo_skill = root / "real_skill"
+            repo_scripts = make_skill(real_repo_skill)
+            (repo / ".agents" / "skills").mkdir(parents=True)
+            (repo / ".agents" / "skills" / "object-storage").symlink_to(real_repo_skill)
+            found = agent_config.find_skill_scripts(
+                "object-storage",
+                cwd=cwd,
+                home=home,
+                env={},
+            )
+            self.assertEqual(found, repo_scripts)
+
+            # Explicit environment variable overrides everything
+            env_scripts = make_skill(root / "env_skill")
+            found = agent_config.find_skill_scripts(
+                "object-storage",
+                cwd=cwd,
+                home=home,
+                env={"OBJECT_STORAGE_SKILL_DIR": str(env_scripts.parent)},
+            )
+            self.assertEqual(found, env_scripts)
+
+    def test_find_skill_raises_when_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(agent_config.SkillNotFoundError):
+                agent_config.find_skill_scripts(
+                    "missing-skill",
+                    cwd=root,
+                    home=root / "home",
+                    env={},
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
