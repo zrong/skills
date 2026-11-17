@@ -39,6 +39,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
+    profiles_parser = sub.add_parser("profiles", help="列出 Skill 内置入口能力档案")
+    profiles_parser.set_defaults(func=_profiles)
+    migration = sub.add_parser("migrate-config", help="将旧模型配置匹配为内置档案绑定")
+    migration.add_argument("--config", required=True)
+    migration.add_argument("--dry-run", action="store_true")
+    migration.set_defaults(func=_migrate_config)
+
     list_parser = sub.add_parser(
         "list", help="List configured providers, endpoints, and allowed models"
     )
@@ -229,6 +236,20 @@ def _add_interactive_args(
         "--canvas-size", help="Source pixel coordinate space, WIDTHxHEIGHT"
     )
     parser.set_defaults(endpoint_optional=endpoint_optional)
+
+
+def _profiles(args: argparse.Namespace) -> None:
+    from imggen.profiles import load_profiles
+
+    for name, entry in load_profiles().items():
+        print(f"{name}: {entry['description']}")
+
+
+def _migrate_config(args: argparse.Namespace) -> None:
+    from imggen.migration import migrate_config
+
+    changed = migrate_config(Path(args.config).expanduser(), dry_run=args.dry_run)
+    print("已验证可迁移" if args.dry_run and changed else "已迁移" if changed else "无需迁移")
 
 
 def _list(args: argparse.Namespace) -> None:

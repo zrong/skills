@@ -11,6 +11,7 @@ import tomllib
 
 from imggen.models import ConfigError, EndpointConfig, ModelPolicy
 from imggen import agent_config
+from imggen.profiles import bind_models
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
@@ -77,32 +78,13 @@ def _parse_endpoint(
     raw: dict[str, Any],
 ) -> EndpointConfig:
     label = f"image-generation.providers.{provider_key}.endpoints.{endpoint_key}"
-    adapter = str(raw.get("adapter", "")).lower()
-    if adapter not in {"openai", "gemini", "seedream"}:
-        raise ConfigError(f"{label}.adapter 必须是 openai/gemini/seedream")
-    auth = str(raw.get("auth", "x-goog-api-key" if adapter == "gemini" else "bearer"))
+    models, adapter, auth = bind_models(raw, label)
     if auth not in {"bearer", "x-goog-api-key"}:
         raise ConfigError(f"{label}.auth 必须是 bearer 或 x-goog-api-key")
     base_url = str(raw.get("base_url", "")).rstrip("/")
     if not base_url:
         raise ConfigError(f"{label}.base_url 不能为空")
-    raw_models = raw.get("models")
-    if not isinstance(raw_models, dict) or not raw_models:
-        raise ConfigError(
-            f"{label}.models 必须是非空精确 allowlist；远端返回的其他模型不会自动获准调用"
-        )
-    models = {
-        str(name): ModelPolicy.from_dict(str(name), data, adapter)
-        for name, data in raw_models.items()
-        if isinstance(data, dict)
-    }
-    if len(models) != len(raw_models):
-        raise ConfigError(f"{label}.models 的每个模型都必须使用 TOML 子表声明")
     default_model = str(raw.get("default_model", ""))
-    if default_model and default_model not in models:
-        raise ConfigError(
-            f"{label}.default_model '{default_model}' 不在该 endpoint 的 models allowlist"
-        )
     headers = raw.get("headers", {})
     if not isinstance(headers, dict):
         raise ConfigError(f"{label}.headers 必须是 key/value 表")
@@ -140,10 +122,12 @@ def get_endpoint_config(
             f"Provider '{provider_key}' 不存在；可用: {', '.join(providers)}"
         )
     endpoints = raw_provider.get("endpoints")
+    if endpoints is None and raw_provider.get("base_url"):
+        endpoints = {"default": raw_provider}
     if not isinstance(endpoints, dict) or not endpoints:
         raise ConfigError(
-            f"Provider '{provider_key}' 仍是旧格式；请迁移到 endpoints.*，并为每个 endpoint "
-            "独立声明 adapter/base_url/api_key/models"
+            f"Provider '{provider_key}' 缺少连接；请直接提供 base_url/default_model/凭据，"
+            "或在 endpoints 中配置多个连接"
         )
     endpoint_key = endpoint or str(raw_provider.get("default_endpoint", ""))
     if not endpoint_key:
@@ -169,16 +153,20 @@ def list_providers(
         if not isinstance(provider, dict):
             continue
         endpoint_rows: list[dict[str, Any]] = []
-        for endpoint_key, raw in provider.get("endpoints", {}).items():
+        endpoints = provider.get("endpoints")
+        if endpoints is None and provider.get("base_url"):
+            endpoints = {"default": provider}
+        for endpoint_key, raw in (endpoints or {}).items():
             if not isinstance(raw, dict):
                 continue
+            models, adapter, _auth = bind_models(raw, f"{provider_key}.{endpoint_key}")
             endpoint_rows.append(
                 {
                     "key": endpoint_key,
-                    "adapter": raw.get("adapter", "(missing)"),
+                    "adapter": adapter,
                     "base_url": raw.get("base_url", ""),
                     "default_model": raw.get("default_model", ""),
-                    "models": sorted((raw.get("models") or {}).keys()),
+                    "models": sorted(models),
                 }
             )
         result.append(

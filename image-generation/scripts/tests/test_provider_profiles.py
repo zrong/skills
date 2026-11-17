@@ -22,12 +22,13 @@ def example_config(monkeypatch):
 
 
 def test_two_endpoints_explicitly_share_one_provider_credential(example_config):
-    first = get_endpoint_config("example", "openai", config=example_config)
-    second = get_endpoint_config("example", "gemini", config=example_config)
+    first = get_endpoint_config("multi", "openai", config=example_config)
+    second = get_endpoint_config("multi", "gemini", config=example_config)
     assert first.api_key == second.api_key == "test-example-key"
     assert set(first.models) | set(second.models) == {
-        "gpt-image-2.6",
-        "nana-banana-2.1",
+        "group/gpt-image",
+        "gpt-image-2.6-all",
+        "group/nana-banana",
     }
     assert first.api_key not in repr(first)
     with pytest.raises(ConfigError, match="未被 endpoint"):
@@ -38,7 +39,7 @@ def test_two_endpoints_explicitly_share_one_provider_credential(example_config):
     "field,value", [("image_size", "512"), ("aspect_ratio", "7:6")]
 )
 def test_nana_invalid_dimensions_rejected_before_network(example_config, field, value):
-    endpoint = get_endpoint_config("example", "gemini", config=example_config)
+    endpoint = get_endpoint_config("multi", "gemini", config=example_config)
     with pytest.raises(CapabilityError, match=field):
         validate_request(
             ImageRequest(
@@ -51,13 +52,13 @@ def test_nana_invalid_dimensions_rejected_before_network(example_config, field, 
 
 
 def test_gemini_group_path_and_thought_images(example_config, monkeypatch):
-    endpoint = get_endpoint_config("example", "gemini", config=example_config)
+    endpoint = get_endpoint_config("multi", "gemini", config=example_config)
     adapter = GeminiAdapter(endpoint)
 
     def respond(request):
         assert (
             request.url.path
-            == "/v1beta/models/REPLACE_WITH_NANO_BANANA_API_MODEL:generateContent"
+            == "/v1beta/models/group/nana-banana:generateContent"
         )
         body = json.loads(request.content)
         assert body["generationConfig"]["imageConfig"] == {
@@ -160,13 +161,11 @@ def test_unknown_model_alias_uses_configured_protocol(
 
     monkeypatch.setenv("SEEDREAM_API_KEY", "test-seedream-key")
     section = example_config["image-generation"]
-    provider = section["providers"].pop("example")
+    provider = section["providers"].pop("multi")
     section["providers"]["another-service"] = provider
     raw = provider["endpoints"][protocol]
-    policy = next(iter(raw["models"].values()))
-    policy["api_model"] = "group/future-image-v99"
-    raw["models"] = {"my-new-image": policy}
-    raw["default_model"] = "my-new-image"
+    raw.pop("models", None)
+    raw["default_model"] = "group/future-image-v99"
     endpoint = get_endpoint_config("another-service", protocol, config=example_config)
     model = endpoint.resolve_model(None, operation)
     refs = []

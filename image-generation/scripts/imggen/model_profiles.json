@@ -1,0 +1,214 @@
+{
+  "profiles": {
+    "apiyi-gpt-image-2.6-all": {
+      "description": "既有入口配置；不是整个模型家族的通用能力保证。",
+      "aliases": [
+        "gpt-image-2.6-all"
+      ],
+      "auth": "bearer",
+      "policy": {
+        "adapter": "openai",
+        "operations": [
+          "generate",
+          "edit"
+        ],
+        "capabilities": [
+          "multi_reference",
+          "mask",
+          "size",
+          "quality",
+          "background",
+          "output_format"
+        ],
+        "qualities": [
+          "auto",
+          "medium",
+          "high"
+        ],
+        "output_formats": [
+          "png",
+          "jpeg"
+        ],
+        "max_references": 2,
+        "max_outputs": 1,
+        "options": {
+          "generate_path": "/images/generations",
+          "edit_path": "/images/edits",
+          "image_field": "image[]",
+          "send_n": false,
+          "transparent_formats": [
+            "png"
+          ],
+          "size_rules": {
+            "multiple_of": 16,
+            "max_edge": 3840,
+            "max_ratio": 3,
+            "min_pixels": 655360,
+            "max_pixels": 8294400
+          }
+        }
+      }
+    },
+    "apiyi-nano-banana-2.1": {
+      "description": "既有入口配置；不是整个模型家族的通用能力保证。",
+      "aliases": [
+        "gemini-nano-banana-2.1"
+      ],
+      "auth": "bearer",
+      "policy": {
+        "adapter": "gemini",
+        "operations": [
+          "generate",
+          "edit"
+        ],
+        "capabilities": [
+          "multi_reference",
+          "aspect_ratio",
+          "image_size"
+        ],
+        "aspect_ratios": [
+          "1:1",
+          "1:4",
+          "4:1",
+          "1:8",
+          "8:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9"
+        ],
+        "image_sizes": [
+          "1K",
+          "2K",
+          "4K"
+        ],
+        "max_references": 14,
+        "max_outputs": 10
+      }
+    },
+    "seedream-basic-example": {
+      "description": "保守的 Ark 基础协议示例；使用前核对版本，不含坐标交互。",
+      "aliases": [],
+      "auth": "bearer",
+      "policy": {
+        "adapter": "seedream",
+        "operations": [
+          "generate",
+          "edit"
+        ],
+        "capabilities": [
+          "multi_reference",
+          "size",
+          "seed",
+          "watermark",
+          "stream",
+          "sequential"
+        ],
+        "max_references": 2,
+        "max_outputs": 1,
+        "options": {
+          "generate_path": "/images/generations",
+          "response_format": "b64_json"
+        }
+      }
+    },
+    "hc88-gpt-image-group": {
+      "description": "2026-11-16 hc-88 组入口历史配置；组能力不是候选成员并集。",
+      "aliases": [],
+      "auth": "bearer",
+      "policy": {
+        "adapter": "openai",
+        "operations": [
+          "generate",
+          "edit"
+        ],
+        "capabilities": [
+          "multi_reference",
+          "mask",
+          "size",
+          "quality",
+          "background",
+          "output_format"
+        ],
+        "qualities": [
+          "auto",
+          "medium",
+          "high"
+        ],
+        "output_formats": [
+          "png",
+          "jpeg"
+        ],
+        "max_references": 2,
+        "max_outputs": 1,
+        "options": {
+          "generate_path": "/images/generations",
+          "edit_path": "/images/edits",
+          "image_field": "image[]",
+          "send_n": false,
+          "transparent_formats": [
+            "png"
+          ],
+          "size_rules": {
+            "multiple_of": 16,
+            "max_edge": 3840,
+            "max_ratio": 3,
+            "min_pixels": 655360,
+            "max_pixels": 8294400
+          }
+        }
+      },
+      "migration_ids": [
+        "group/gpt-image"
+      ]
+    },
+    "hc88-nana-banana-group": {
+      "description": "2026-11-16 hc-88 组入口历史配置；组能力不是候选成员并集。",
+      "aliases": [],
+      "auth": "bearer",
+      "policy": {
+        "adapter": "gemini",
+        "operations": [
+          "generate",
+          "edit"
+        ],
+        "capabilities": [
+          "multi_reference",
+          "aspect_ratio",
+          "image_size"
+        ],
+        "aspect_ratios": [
+          "1:1",
+          "1:4",
+          "4:1",
+          "1:8",
+          "8:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9"
+        ],
+        "image_sizes": [
+          "1K",
+          "2K",
+          "4K"
+        ],
+        "max_references": 14,
+        "max_outputs": 10
+      },
+      "migration_ids": [
+        "group/nana-banana"
+      ]
+    }
+  }
+}

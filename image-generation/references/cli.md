@@ -92,3 +92,11 @@ imggen remove-background --input source.png --out transparent.png \
 默认先运行独立 matting skill 的 `status`，探测通过后运行 `remove`。探测失败才回退 `chroma-key`；探测通过后的执行失败不会回退。`--config` 指向同时包含 `[matting]` 的共享 `agent_config.toml`。`--no-matting` 可强制使用旧方法，`--no-fallback` 可要求 matting 不可用时立即失败。
 
 为保证 matting 与回退分支交付一致，`remove-background` 输出固定为透明 PNG。
+
+## 模型档案与旧配置迁移
+
+- `imggen profiles --non-interactive`：离线查看内置入口档案。
+- `imggen migrate-config --config PATH --dry-run --non-interactive`：只验证旧 policy 能否精确匹配。
+- 移除 `--dry-run` 后写回简化绑定；不匹配时保持原配置，先向 Skill 添加档案。
+
+单入口无需 `-e`，默认名称为 `default`；多协议保留独立 endpoint，`-m` 只能选择默认模型或已绑定的其他模型。

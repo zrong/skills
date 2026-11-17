@@ -7,6 +7,9 @@ scripts/imggen/
 ├── cli.py                # argparse 统一 CLI、batch、interactive
 ├── config.py             # 配置发现、endpoint 凭据、精确模型 allowlist
 ├── agent_config.py       # 随包分发的公共配置/Skill 查找模板
+├── model_profiles.json   # 随包分发的入口能力档案
+├── profiles.py           # 精确档案匹配与模型绑定
+├── migration.py          # 旧模型配置精确迁移
 ├── models.py             # EndpointConfig / ModelPolicy / ImageRequest
 ├── service.py            # capability 校验与瞬时错误重试
 ├── prompting.py          # prompt-file 与结构化 prompt

@@ -1,76 +1,39 @@
-# 通用配置骨架：example 是自定义 provider 名，.invalid 地址必须替换。
-# 模型 ID 是本地精确名称；通过 api_model 映射服务端真实 ID。能力为示范 policy，
-# 并非所有 GPT Image 2.6 / Nano Banana 2.1 服务的通用上限；使用前核对服务契约。
-# 可合并进 ~/.agents/agent_config.toml；此文件不含真实凭据。
+# 单入口最简配置；精确已知 ID 可省略 profile。替换地址和凭据。
 [image-generation]
 default_provider = "example"
 
 [image-generation.providers.example]
-name = "example"
+base_url = "https://images.example.invalid/v1"
+api_key_env = "IMAGE_API_KEY"
+default_model = "gpt-image-2.6-all"
+
+# 多协议示例：需要时将 default_provider 改为 multi。
+[image-generation.providers.multi]
 default_endpoint = "openai"
 api_key_env = "IMAGE_API_KEY"
 
-[image-generation.providers.example.endpoints.openai]
-adapter = "openai"
+[image-generation.providers.multi.endpoints.openai]
 base_url = "https://images.example.invalid/v1"
 api_key = "@provider"
-default_model = "gpt-image-2.6"
+default_model = "group/gpt-image"
+profile = "hc88-gpt-image-group"
 timeout = 600
 
-[image-generation.providers.example.endpoints.openai.models."gpt-image-2.6"]
-adapter = "openai"
-api_model = "REPLACE_WITH_GPT_IMAGE_API_MODEL"
-operations = ["generate", "edit"]
-capabilities = ["multi_reference", "mask", "size", "quality", "background", "output_format"]
-qualities = ["auto", "medium", "high"]
-output_formats = ["png", "jpeg"]
-max_references = 2
-max_outputs = 1
+# 其他可选模型：声明后才允许 -m 选择。
+[image-generation.providers.multi.endpoints.openai.models."gpt-image-2.6-all"]
+profile = "apiyi-gpt-image-2.6-all"
 
-[image-generation.providers.example.endpoints.openai.models."gpt-image-2.6".options]
-generate_path = "/images/generations"
-edit_path = "/images/edits"
-image_field = "image[]"
-send_n = false
-transparent_formats = ["png"]
-size_rules = { multiple_of = 16, max_edge = 3840, max_ratio = 3, min_pixels = 655360, max_pixels = 8294400 }
-
-[image-generation.providers.example.endpoints.gemini]
-adapter = "gemini"
+[image-generation.providers.multi.endpoints.gemini]
 base_url = "https://images.example.invalid/v1beta"
-auth = "bearer"
 api_key = "@provider"
-default_model = "nana-banana-2.1"
+default_model = "group/nana-banana"
+profile = "hc88-nana-banana-group"
+# auth 默认取档案；入口不同可显式设置 bearer 或 x-goog-api-key。
 timeout = 600
 
-[image-generation.providers.example.endpoints.gemini.models."nana-banana-2.1"]
-adapter = "gemini"
-api_model = "REPLACE_WITH_NANO_BANANA_API_MODEL"
-operations = ["generate", "edit"]
-capabilities = ["multi_reference", "aspect_ratio", "image_size"]
-aspect_ratios = ["1:1", "1:4", "4:1", "1:8", "8:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
-image_sizes = ["1K", "2K", "4K"]
-max_references = 14
-max_outputs = 10
-
-# Seedream 入口示例；实际服务可能使用 /api/v3，按服务提供的 URL 配置。
-[image-generation.providers.example.endpoints.seedream]
-adapter = "seedream"
+[image-generation.providers.multi.endpoints.seedream]
 base_url = "https://seedream.example.invalid/api/v3"
 api_key_env = "SEEDREAM_API_KEY"
-default_model = "seedream"
-timeout = 600
-
-[image-generation.providers.example.endpoints.seedream.models.seedream]
-adapter = "seedream"
-api_model = "REPLACE_WITH_SEEDREAM_API_MODEL"
-operations = ["generate", "edit"]
-capabilities = ["multi_reference", "size", "seed", "watermark", "stream", "sequential"]
-max_references = 2
-max_outputs = 1
-# 这些是示例中的保守限制；核对具体版本后再调整。
-# 只有支持坐标语义的版本才添加 interactive_edit，不能由名称推断。
-
-[image-generation.providers.example.endpoints.seedream.models.seedream.options]
-generate_path = "/images/generations"
-response_format = "b64_json"
+default_model = "REPLACE_WITH_SEEDREAM_MODEL_ID"
+profile = "seedream-basic-example"
+# 此保守档案只演示基础协议，须核对实际版本后使用。

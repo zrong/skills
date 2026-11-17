@@ -1,48 +1,44 @@
-# 配置与调用边界
+# 连接配置与内置模型档案
 
-## 当前结构与凭据
+## 最简连接
 
-完整可分发模板见 `../agent_config.example.toml`，包含 OpenAI、Gemini、Seedream 三种 endpoint。provider 名任意；示例域名 `.invalid`、环境变量和 `api_model` 占位符必须替换，不能直接当生产配置使用。可只保留需要的入口，也可分为多个 provider；没有强制使用哪家服务或哪两个模型的规则。
+```toml
+[image-generation]
+default_provider = "my-service"
 
-配置层级为 `image-generation.providers.<provider>.endpoints.<endpoint>.models."<精确本地ID>"`。`default_provider`、`default_endpoint`、`default_model` 分别决定默认项。模型 `api_model` 可映射不同远端 ID；不配置则原样发送本地 ID，包括包含斜杠的网关别名。
+[image-generation.providers.my-service]
+base_url = "https://images.example.invalid/v1"
+api_key_env = "IMAGE_API_KEY"
+default_model = "gpt-image-2.6-all"
+```
 
-模板的 GPT Image 2.6、Nano Banana 2.1 和 Seedream policy 是可编辑示例，不能代表同名模型所有服务通道的能力。必须按实际服务协议、版本和参数限制调整；新模型无需加入代码中的名称列表。
+此精确 ID 匹配 API易入口档案。其他服务即使 ID 相近，也要核对实际协议。provider 是自定义连接名，不用于推导模型能力。完整多入口示例见 [配置骨架](../agent_config.example.toml)。单入口在 CLI 中名为 `default`；多入口用 `default_endpoint` 选择。
 
-凭据优先级：
+`default_model` 自动成为允许调用的模型。已知精确 ID 唯一匹配时可省略 `profile`；网关别名使用 `profile = "hc88-gpt-image-group"` 等显式绑定。profile 是能力档案名，实际请求仍发送 default_model 或 `-m` 选择的配置 ID。
 
-1. endpoint 的 `api_key_env`：必须已设置，不回退其他 Key。
-2. endpoint 的 `api_key`：字面值或 `${ENV_NAME}` 环境变量引用。
-3. 仅显式 `api_key = "@provider"` 才读取同 provider 的 `api_key_env` 或 `api_key`，前者优先。provider 不得再引用 `@provider`。
+需要其他模型时添加 `models."实际模型ID"` 表，只含可选 `profile`。不同协议拆分 endpoints；同一 endpoint 的所有绑定必须共用 adapter。auth 默认来自档案，可显式覆盖 `bearer` 或 `x-goog-api-key`；timeout 和 headers 保留为可选连接参数。adapter 可省略，若保留则必须与档案一致。
 
-provider 的 Key 用于同一服务的多个协议入口，配置只保存一次。不会跨 provider 借用，也不会因环境变量缺失静默改用另一个 endpoint。示例只放环境变量名称或空字面值；已获授权保存在实际本地配置的 Key 不进入提交、日志、测试或交付物。
+## 能力档案的唯一来源
 
-## 模型 policy
+包内 `scripts/imggen/model_profiles.json` 随 Skill 独立分发。每个档案包含 description、精确 aliases、默认 auth 和 policy；policy 保存 adapter、operations、capabilities、可接受取值、数量上限与协议 options。用 `imggen profiles` 查看档案目录。
 
-- `adapter` 必须与 endpoint 一致；`operations` 为非空的 `generate/edit` 子集。
-- `models."精确ID"` 是本地白名单，默认 `api_model` 与 ID 相同。group 别名原样发送，由网关处理成员选择；显式 api_model 则使用映射。
-- `capabilities` 限制可以发送的参数；`sizes`、`qualities`、`output_formats`、`aspect_ratios`、`image_sizes` 为非空时限制可接受值。
-- `max_references`、`max_outputs` 是硬上限；Gemini 的多输出通过多个独立请求实现。
-- `options.size_rules` 声明尺寸约束；`transparent_formats` 限制原生透明的编码格式。
-- OpenAI 专属 `options`：`generate_path`、`edit_path`、`image_field`、`send_n`、`field_map`、`response_list` 和 `payload`。
-- Gemini 专属 `options`：`generate_path`、`generation_config`。只有需要覆盖协议时才配置；固定字段不可用于绕过 capability。
+aliases 只收录已确认的精确模型 ID；存在多个匹配或没有匹配时要求显式 profile。模型家族名、URL 和 provider 名称都不能推断能力。网关组名不自动绑定原厂档案。首批档案从已有入口配置与历史验证提取，不构成所有同名模型或未来版本的能力保证。
 
-各协议的能力边界与模型配置方法见 [capability-matrix.md](capability-matrix.md)。新增模型必须依据实际 endpoint 协议，而不是按模型名猜测。
+新增兼容模型时，先核对服务契约，再新增内置档案或显式绑定已确认兼容的已有档案。policy 中不存用户 Key、URL 或本机路径。用户配置不再承载 capabilities、options 或 api_model；绑定表名就是实际请求 ID。新增动态参数或协议仍须扩展实现及测试。
 
-## 配置发现
+## 旧格式迁移
 
-使用随 skill 分发的 `scripts/imggen/agent_config.py`，复制自公共库共享模板，运行时不依赖仓库级 `shared` 目录。
+```bash
+uv run --project {SCRIPTS_DIR} imggen migrate-config --config PATH --dry-run --non-interactive
+uv run --project {SCRIPTS_DIR} imggen migrate-config --config PATH --non-interactive
+```
 
-- 显式 `--config` 最高优先；兼容 `IMAGEGEN_CONFIG` 作为显式覆盖。
-- 自动发现依次检查当前工作目录、skill 目录、最近 Git 根目录、`~/.agents/agent_config.toml`，命中首个文件即停止。
-- 显式路径不存在时直接失败；命中文件缺少生图 section 时也不合并其他文件。需要全局配置时明确传 `--config ~/.agents/agent_config.toml`。
+迁移逐模型比较全部能力与请求编码选项，仅在可精确匹配时替换为 profile。自定义能力、未知字段或 api_model 映射无法准确迁移时直接报错，保留原文件；api_model 需先将本地绑定名改成实际 ID，并同步默认模型和调用处。所有模型处理成功后才写回。凭据、鉴权、其他 section 和文件权限保持，重复执行不改写。命令不联网、不回显配置内容。
 
-通过 `imggen list` 核对静态配置，再对选中的 endpoint 用 `imggen models` 比较目录。目录可见仅证明认证和模型列表，不代表生成、编辑或某个参数已实测。HTTPS 使用系统信任库；不关闭证书校验。
+## 配置发现与凭据
 
-## 新模型接入与选择
+显式 `--config` 最高优先，其次 `IMAGEGEN_CONFIG`。自动发现依次为当前工作目录、Skill 目录、最近 Git 根目录、`~/.agents/agent_config.toml`；命中首个文件停止，不合并。命中文件缺少 section 时可显式选择全局配置。
 
-1. 核对实际 API 协议，选择已有 adapter。模型名字不决定协议。
-2. 新增精确 policy：operations、capabilities、可接受取值、数量限制；需要本地别名时显式设 api_model。
-3. 已有字段能表达时只改配置；固定 payload 不代替缺失的动态参数，也不能用于绕过能力检查。全新协议或动态字段需要实现和测试。
-4. 运行 list、dry-run 验证配置；目录查询和本地校验不能替代获授权的真实生图、编辑验收。
+凭据读取顺序保持：endpoint 的 api_key_env 优先于 api_key（字面值或 `${ENV_NAME}`）；只有显式 `api_key = "@provider"` 才引用同 provider 的 api_key_env 或 api_key，前者优先。缺失环境变量不回退，不跨 provider 借用。单入口直接使用 provider 下的同名字段。示例直接 Key 使用空字符串，真实凭据不进入仓库或日志。
 
-未指定模型时，Agent 先检查默认项，再找同 provider 其他已配置模型/endpoint；最终显式传 -p/-e/-m。CLI 不自动 fallback。用户明确指定模型时保持该选择，能力不符则说明问题；跨 provider 前说明原因，不隐式借用凭据。
+`imggen list` 仅验证本地绑定；`imggen models` 仅诊断远端目录。生成、编辑和路由命中需独立实测。模型选择遵循 SKILL.md：默认优先，同 provider 可按能力选其他已配置入口；显式模型不静默替换，CLI 不自动 fallback。

@@ -6,7 +6,7 @@ import pytest
 
 
 @pytest.fixture
-def config_file(tmp_path: Path) -> Path:
+def config_file(tmp_path: Path, monkeypatch) -> Path:
     path = tmp_path / "agent_config.toml"
     path.write_text(
         """
@@ -62,4 +62,16 @@ max_outputs = 1
         + "\n",
         encoding="utf-8",
     )
+    import tomllib
+    import tomlkit
+    from imggen import profiles
+
+    config = tomllib.loads(path.read_text())
+    registry = profiles.load_profiles()
+    for endpoint in config["image-generation"]["providers"]["test"]["endpoints"].values():
+        for name, policy in endpoint["models"].items():
+            registry[name] = {"policy": policy, "auth": "bearer", "aliases": []}
+            endpoint["models"][name] = {"profile": name}
+    monkeypatch.setattr(profiles, "load_profiles", lambda: registry)
+    path.write_text(tomlkit.dumps(config))
     return path
