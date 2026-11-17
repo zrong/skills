@@ -1,113 +1,48 @@
 # 配置与调用边界
 
-## v2 结构
+## 当前结构与凭据
 
-完整模板见 `../agent_config.example.toml`。层级固定为：
+完整可分发模板见 `../agent_config.example.toml`，包含 OpenAI、Gemini、Seedream 三种 endpoint。provider 名任意；示例域名 `.invalid`、环境变量和 `api_model` 占位符必须替换，不能直接当生产配置使用。可只保留需要的入口，也可分为多个 provider；没有强制使用哪家服务或哪两个模型的规则。
 
-```toml
-[image-generation]
-default_provider = "primary"
+配置层级为 `image-generation.providers.<provider>.endpoints.<endpoint>.models."<精确本地ID>"`。`default_provider`、`default_endpoint`、`default_model` 分别决定默认项。模型 `api_model` 可映射不同远端 ID；不配置则原样发送本地 ID，包括包含斜杠的网关别名。
 
-[image-generation.providers.primary]
-default_endpoint = "openai"
+模板的 GPT Image 2.6、Nano Banana 2.1 和 Seedream policy 是可编辑示例，不能代表同名模型所有服务通道的能力。必须按实际服务协议、版本和参数限制调整；新模型无需加入代码中的名称列表。
 
-[image-generation.providers.primary.endpoints.openai]
-adapter = "openai"
-base_url = "https://api.openai.com/v1"
-api_key = "${OPENAI_API_KEY}"
-default_model = "gpt-image-1.5"
+凭据优先级：
 
-[image-generation.providers.primary.endpoints.openai.models."gpt-image-1.5"]
-adapter = "openai"
-operations = ["generate", "edit"]
-capabilities = ["multi_reference", "mask", "size", "quality"]
-max_references = 16
-max_outputs = 4
-```
+1. endpoint 的 `api_key_env`：必须已设置，不回退其他 Key。
+2. endpoint 的 `api_key`：字面值或 `${ENV_NAME}` 环境变量引用。
+3. 仅显式 `api_key = "@provider"` 才读取同 provider 的 `api_key_env` 或 `api_key`，前者优先。provider 不得再引用 `@provider`。
 
-每个 endpoint 必须独立包含：
-
-- `adapter`：`openai`、`gemini`、`seedream` 之一；
-- `base_url`：包含 API 版本前缀，不带末尾 `/`；
-- `api_key` 或 `api_key_env`：只属于该 endpoint；
-- `auth`：Gemini 可选 `x-goog-api-key`（Google 原生）或 `bearer`（兼容网关）；
-- `models`：这个 key/base URL 明确获准调用的精确模型表。
-
-`api_key` 可以直接保存本地 key，也可以写成 `${ENV_NAME}`。更推荐 `api_key_env = "ENV_NAME"` 或 `${ENV_NAME}`，示例和提交中不能放真实 key。
-
-已有本机配置若暂时需要复用 provider 层旧 key，可在 endpoint 显式写 `api_key = "@provider"`。这只是无泄露迁移引用；新配置应为每个 endpoint 使用独立 key/环境变量。
+provider 的 Key 用于同一服务的多个协议入口，配置只保存一次。不会跨 provider 借用，也不会因环境变量缺失静默改用另一个 endpoint。示例只放环境变量名称或空字面值；已获授权保存在实际本地配置的 Key 不进入提交、日志、测试或交付物。
 
 ## 模型 policy
 
-必填：
+- `adapter` 必须与 endpoint 一致；`operations` 为非空的 `generate/edit` 子集。
+- `models."精确ID"` 是本地白名单，默认 `api_model` 与 ID 相同。group 别名原样发送，由网关处理成员选择；显式 api_model 则使用映射。
+- `capabilities` 限制可以发送的参数；`sizes`、`qualities`、`output_formats`、`aspect_ratios`、`image_sizes` 为非空时限制可接受值。
+- `max_references`、`max_outputs` 是硬上限；Gemini 的多输出通过多个独立请求实现。
+- `options.size_rules` 声明尺寸约束；`transparent_formats` 限制原生透明的编码格式。
+- OpenAI 专属 `options`：`generate_path`、`edit_path`、`image_field`、`send_n`、`field_map`、`response_list` 和 `payload`。
+- Gemini 专属 `options`：`generate_path`、`generation_config`。只有需要覆盖协议时才配置；固定字段不可用于绕过 capability。
 
-- `operations`：`generate`、`edit` 的非空子集。
-- `adapter`：必须显式声明，并与所属 endpoint 的 adapter 完全一致。
+各协议的能力边界与模型配置方法见 [capability-matrix.md](capability-matrix.md)。新增模型必须依据实际 endpoint 协议，而不是按模型名猜测。
 
-常用可选字段：
+## 配置发现
 
-- `capabilities`：允许 CLI 发送的特性；
-- `api_model`：配置别名对应的远端模型 ID；默认等于表名；
-- `sizes`、`qualities`、`output_formats`：非空时形成精确值 allowlist；
-- `max_references`、`max_outputs`：硬限制；
-- `options`：adapter 专属路径和固定 payload。
+使用随 skill 分发的 `scripts/imggen/agent_config.py`，复制自公共库共享模板，运行时不依赖仓库级 `shared` 目录。
 
-示例：
+- 显式 `--config` 最高优先；兼容 `IMAGEGEN_CONFIG` 作为显式覆盖。
+- 自动发现依次检查当前工作目录、skill 目录、最近 Git 根目录、`~/.agents/agent_config.toml`，命中首个文件即停止。
+- 显式路径不存在时直接失败；命中文件缺少生图 section 时也不合并其他文件。需要全局配置时明确传 `--config ~/.agents/agent_config.toml`。
 
-```toml
-[image-generation.providers.primary.endpoints.openai.models."internal-image"]
-adapter = "openai"
-api_model = "gpt-image-1.5"
-operations = ["generate"]
-capabilities = ["size"]
-max_references = 0
-max_outputs = 1
+通过 `imggen list` 核对静态配置，再对选中的 endpoint 用 `imggen models` 比较目录。目录可见仅证明认证和模型列表，不代表生成、编辑或某个参数已实测。HTTPS 使用系统信任库；不关闭证书校验。
 
-[image-generation.providers.primary.endpoints.openai.models."internal-image".options]
-generate_path = "/images/generations"
-payload = { response_format = "b64_json" }
-```
+## 新模型接入与选择
 
-`options.payload` 只用于 endpoint 要求的稳定兼容参数，不应用它绕开 capability 校验。
+1. 核对实际 API 协议，选择已有 adapter。模型名字不决定协议。
+2. 新增精确 policy：operations、capabilities、可接受取值、数量限制；需要本地别名时显式设 api_model。
+3. 已有字段能表达时只改配置；固定 payload 不代替缺失的动态参数，也不能用于绕过能力检查。全新协议或动态字段需要实现和测试。
+4. 运行 list、dry-run 验证配置；目录查询和本地校验不能替代获授权的真实生图、编辑验收。
 
-其他已支持的 `options` 键：
-
-- `generate_path` / `edit_path`：覆盖默认 API 路径；
-- `image_field`：multipart 编辑中参考图字段名（默认 `image[]`；gpt-image-2-vip 等网关用 `image`）；
-- `send_n`：`false` 时 OpenAI 兼容 adapter 不发送 `n` 参数（gpt-image-2-vip 等固定单张输出的网关模型需要，配合 `max_outputs = 1`）；
-- `field_map` / `response_list` / `response_format` / `generation_config` / `size_rules`：adapter 专属协议映射与固定值。
-
-## 严格行为
-
-以下行为全部在网络请求前拒绝：
-
-- 模型不在当前 endpoint 的 `models`；
-- 模型未允许本次 operation；
-- 显式 CLI 参数缺少对应 capability；
-- 参数值不在模型的 sizes/qualities/output_formats；
-- 参考图或输出数量超过 policy；
-- default model 不在当前 endpoint allowlist。
-
-`imggen models` 会显示三类状态：配置且远端可见、已配置但远端未列出、远端可见但被本地阻止。第三类不会自动加入配置。
-
-## 配置查找顺序
-
-1. `--config /absolute/path/agent_config.toml`
-2. `IMAGEGEN_CONFIG`
-3. 当前目录 `agent_config.toml`
-4. skill 目录 `agent_config.toml`
-5. 当前 git 根目录 `agent_config.toml`
-
-显式路径不存在时不回退到其他文件，避免意外使用另一项目的 key。
-
-## 从 v1 迁移
-
-旧格式把 key 放在 `[image-generation.providers.NAME]`，endpoint 只有 base URL。v2 不接受这种继承：
-
-1. 将 key 或环境变量引用分别放入每个 endpoint；
-2. 为 endpoint 增加明确 `adapter`；
-3. 把允许的模型逐个写成 `models."MODEL"` 子表；
-4. 为每个模型声明 operation、capability 和数量限制；
-5. 用 `imggen list` 检查静态配置，再用 `imggen models` 对照远端。
-
-迁移时不能因为远端 `/models` 返回某模型就自动授权。
+未指定模型时，Agent 先检查默认项，再找同 provider 其他已配置模型/endpoint；最终显式传 -p/-e/-m。CLI 不自动 fallback。用户明确指定模型时保持该选择，能力不符则说明问题；跨 provider 前说明原因，不隐式借用凭据。

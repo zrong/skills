@@ -6,6 +6,8 @@
 uv run --project {SCRIPTS_DIR} imggen COMMAND ...
 ```
 
+所有命令无交互，均接受 `--non-interactive`。配置查找与模型扩展见 `configuration.md`。当前工作目录已有无生图 section 的配置时，传 `--config ~/.agents/agent_config.toml`。
+
 ## 静态与远端检查
 
 ```bash
@@ -29,16 +31,18 @@ imggen models [-p PROVIDER] [-e ENDPOINT] [--show-unconfigured] [--config PATH]
 
 `edit` 另有可重复 `--image` 和可选 `--mask`。
 
-所有显式模型选项都需要当前 model policy 的同名 capability。没有映射的参数不会发送。
+所有显式模型选项都需要当前 model policy 的同名 capability；缺失 capability 或不在取值白名单时请求前报错。Gemini 比例与分辨率受 `aspect_ratios` 和 `image_sizes` 限制。
 
 ## 输出命名
 
-- 单图默认 `generated.<format>`；
+- 单图默认 `$PWD/outputs/image-generation/generated.<format>`；
 - `-n > 1` 时使用 `_1`, `_2` 后缀；
 - `--out-dir` 使用 `generated_1...`；
 - batch 默认使用 `job_1...`；
 - interactive 默认使用 `<session-stem>-turn-N.png`；
 - 已存在文件必须显式 `--force`。
+
+`--background transparent` 同时检查最终文件后缀；JPEG 等路径在调用模型前报错。返回图片必须同时有可见主体与透明像素才保存。`--downscale-max-dim` 生成的副本保留 alpha；透明请求不能靠保存为 JPEG 铺底。
 
 ## generate-batch
 
@@ -50,7 +54,7 @@ imggen generate-batch --input jobs.jsonl --out-dir outputs \
 每行是一个 JSON 对象且必须有 `prompt`：
 
 ```json
-{"prompt":"第一张图","size":"1024x1024","out":"outputs/one.png"}
+{"prompt":"第一张图","size":"1024x1024","out":"one.png"}
 {"prompt":"第二张图","model":"another-allowed-model","fields":{"style":"ink drawing"}}
 ```
 

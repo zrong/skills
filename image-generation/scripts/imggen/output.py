@@ -33,7 +33,9 @@ def output_paths(
         return [
             directory / f"generated_{index + 1}.{extension}" for index in range(count)
         ]
-    base = Path(output or f"generated.{extension}").expanduser()
+    base = Path(
+        output or f"outputs/image-generation/generated.{extension}"
+    ).expanduser()
     if not base.suffix:
         base = base.with_suffix(f".{extension}")
     if count == 1:
@@ -51,9 +53,20 @@ def save_artifacts(
     force: bool,
     downscale_max_dim: int | None = None,
     downscale_suffix: str = "-small",
+    background: str | None = None,
 ) -> list[Path]:
     paths = output_paths(len(artifacts), output, out_dir, output_format, artifacts)
+    validate_output_background(paths, background)
     _check_collisions(paths, force, downscale_max_dim, downscale_suffix)
+    if background == "transparent":
+        for artifact in artifacts:
+            with Image.open(BytesIO(artifact.data)) as image:
+                alpha = image.convert("RGBA").getchannel("A")
+                minimum, maximum = alpha.getextrema()
+                if minimum == 255 or maximum == 0:
+                    raise ImggenError(
+                        "请求透明背景，但返回图片没有有效的透明主体；未写入产物"
+                    )
     written: list[Path] = []
     for artifact, path in zip(artifacts, paths, strict=True):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,10 +89,21 @@ def preflight_outputs(
     force: bool,
     downscale_max_dim: int | None = None,
     downscale_suffix: str = "-small",
+    background: str | None = None,
 ) -> list[Path]:
     paths = output_paths(count, output, out_dir, output_format)
+    validate_output_background(paths, background)
     _check_collisions(paths, force, downscale_max_dim, downscale_suffix)
     return paths
+
+
+def validate_output_background(paths: list[Path], background: str | None) -> None:
+    if background == "transparent" and any(
+        path.suffix.lower() not in {".png", ".webp"} for path in paths
+    ):
+        raise ImggenError(
+            "透明背景输出路径必须使用 .png 或 .webp，避免保存时丢失 alpha"
+        )
 
 
 def _check_collisions(

@@ -23,7 +23,12 @@ from imggen.interactive import (
 )
 from imggen.matting_bridge import remove_background
 from imggen.models import CapabilityError, ImageRequest, ImggenError
-from imggen.output import output_paths, preflight_outputs, save_artifacts
+from imggen.output import (
+    output_paths,
+    preflight_outputs,
+    save_artifacts,
+    validate_output_background,
+)
 from imggen.prompting import PROMPT_FIELDS, augment_prompt, read_prompt
 from imggen.service import execute, validate_request
 
@@ -142,7 +147,20 @@ def build_parser() -> argparse.ArgumentParser:
     remove.add_argument("--force", action="store_true")
     remove.add_argument("--dry-run", action="store_true")
     remove.set_defaults(func=_remove_background)
+    _add_non_interactive(parser)
     return parser
+
+
+def _add_non_interactive(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--non-interactive",
+        action="store_true",
+        help="Explicit unattended mode (all commands are non-interactive)",
+    )
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for child in action.choices.values():
+                _add_non_interactive(child)
 
 
 def _add_endpoint_args(parser: argparse.ArgumentParser) -> None:
@@ -261,6 +279,7 @@ def _run_single(args: argparse.Namespace) -> None:
         args.force,
         args.downscale_max_dim,
         args.downscale_suffix,
+        background=request.background,
     )
     artifacts = execute(endpoint, request, args.max_attempts)
     paths = save_artifacts(
@@ -271,6 +290,7 @@ def _run_single(args: argparse.Namespace) -> None:
         args.force,
         args.downscale_max_dim,
         args.downscale_suffix,
+        background=request.background,
     )
     for path in paths:
         print(path)
@@ -383,6 +403,7 @@ def _run_batch(args: argparse.Namespace) -> None:
             args.force,
             args.downscale_max_dim,
             args.downscale_suffix,
+            background=request.background,
         )
         artifacts = execute(endpoint, request, args.max_attempts)
         return index, save_artifacts(
@@ -393,6 +414,7 @@ def _run_batch(args: argparse.Namespace) -> None:
             args.force,
             args.downscale_max_dim,
             args.downscale_suffix,
+            background=request.background,
         )
 
     failures: list[str] = []
@@ -479,9 +501,23 @@ def _interactive_retry(args: argparse.Namespace) -> None:
         output = args.output or str(
             store.path.with_name(f"{store.path.stem}-turn-{turn['index']}.png")
         )
-        preflight_outputs(1, output, args.out_dir, None, args.force)
+        preflight_outputs(
+            1,
+            output,
+            args.out_dir,
+            request.output_format,
+            args.force,
+            background=request.background,
+        )
         artifacts = execute(endpoint, request, args.max_attempts)
-        paths = save_artifacts(artifacts, output, args.out_dir, None, args.force)
+        paths = save_artifacts(
+            artifacts,
+            output,
+            args.out_dir,
+            request.output_format,
+            args.force,
+            background=request.background,
+        )
         store.finish_turn(data, index, paths)
         for path in paths:
             print(path)
@@ -583,6 +619,7 @@ def _perform_session_turn(
             args.force,
             args.downscale_max_dim,
             args.downscale_suffix,
+            background=request.background,
         )
         artifacts = execute(endpoint, request, args.max_attempts)
         paths = save_artifacts(
@@ -593,6 +630,7 @@ def _perform_session_turn(
             args.force,
             args.downscale_max_dim,
             args.downscale_suffix,
+            background=request.background,
         )
         store.finish_turn(data, index, paths)
         for path in paths:
@@ -650,6 +688,7 @@ def _print_dry_run(
     endpoint: Any, request: ImageRequest, output: str | None, out_dir: str | None
 ) -> None:
     paths = output_paths(request.n, output, out_dir, request.output_format)
+    validate_output_background(paths, request.background)
     print(
         json.dumps(
             {
@@ -666,7 +705,10 @@ def _print_dry_run(
                 "n": request.n,
                 "size": request.size,
                 "quality": request.quality,
+                "background": request.background,
                 "output_format": request.output_format,
+                "aspect_ratio": request.aspect_ratio,
+                "image_size": request.image_size,
                 "outputs": [str(path) for path in paths],
             },
             ensure_ascii=False,

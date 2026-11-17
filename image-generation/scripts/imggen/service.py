@@ -104,6 +104,25 @@ def validate_request(request: ImageRequest) -> None:
                 f"模型 '{request.model.name}' 不允许 output_format={normalized}；允许: "
                 f"{', '.join(request.model.output_formats)}"
             )
+    for field, allowed in (
+        ("aspect_ratio", request.model.aspect_ratios),
+        ("image_size", request.model.image_sizes),
+    ):
+        value = getattr(request, field)
+        if value is not None and allowed and value not in allowed:
+            raise CapabilityError(
+                f"模型 '{request.model.name}' 不允许 {field}={value}；允许: {', '.join(allowed)}"
+            )
+    transparent_formats = request.model.options.get(
+        "transparent_formats", ["png", "webp"]
+    )
+    if (
+        request.background == "transparent"
+        and (request.output_format or "png") not in transparent_formats
+    ):
+        raise CapabilityError(
+            f"模型 '{request.model.name}' 的透明输出仅允许: {' 或 '.join(transparent_formats)}"
+        )
     if (
         request.background == "transparent"
         and request.output_format is not None

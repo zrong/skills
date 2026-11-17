@@ -1,181 +1,139 @@
 ---
 name: image-generation
-description: AI 图片生成、编辑与透明背景后处理。使用统一 CLI 调用 OpenAI Images（含 gpt-image-2 原生透明背景）、Google Gemini 原生图片 API、火山方舟 Seedream 及 API易兼容网关（gpt-image-2-vip、Grok Imagine、Nano Banana），支持多参考图、mask、批量生成、Seedream 5.0 Pro 点选/框选连续编辑，并在配置可用时调用独立 matting skill 自动选择算法抠图；未配置或服务不可用时回退现有 chroma-key。用户提到生成图片、画图、封面图、配图、AI 生图、改图、修图、去背景、透明底、参考图编辑、Gemini 生图、Seedream、Grok 生图或交互编辑时使用。
+description: 通过配置的图片 API 生成、编辑位图，支持参考图、多图合成、mask、批量任务和透明背景。支持按配置接入 GPT Image、Nano Banana、Seedream 及兼容已有协议的其他模型。用户要求 AI 生图、游戏素材、封面配图、改图、参考图编辑或去背景时使用；已有 SVG、图标系统或可编辑源文件的小修改优先直接编辑源资产。
 allowed-tools: Bash(uv run *), Read, Grep, Glob, Edit
-metadata:
-  version: "26.37.59"
 ---
 
-# Image Generation
+# 图片生成与编辑
 
-通过一个严格配置的 CLI 生成或编辑位图。不要按模型名称猜协议，不要绕过配置 allowlist，也不要把远端 `/models` 返回的未配置模型视为可调用。
+使用本 skill 的 CLI 完成 API 生图和编辑。配置决定协议与能力，模型名称只作精确匹配；远端目录可见不代表本地已授权。
 
-## 路径
+## 路径与运行环境
 
-- `{SKILL_DIR}`：本文件所在目录
-- `{SCRIPTS_DIR}`：`{SKILL_DIR}/scripts`
-- CLI 前缀：`uv run --project {SCRIPTS_DIR} imggen`
+- `{SKILL_DIR}` 为本文件所在目录，`{SCRIPTS_DIR}` 为其 `scripts/`。
+- 使用 Python 3.13+，统一通过 `uv run --project {SCRIPTS_DIR} imggen` 调用。
+- 执行前设置 `UV_PROJECT_ENVIRONMENT="$PWD/outputs/tmp/image-generation/venv"`、`UV_CACHE_DIR="$PWD/outputs/tmp/uv-cache"`、`PYTHONPYCACHEPREFIX="$PWD/outputs/tmp/image-generation/pycache"`。
+- 最终产物与 prompt 文件放 `$PWD/outputs/`，临时 JSONL、诊断和缓存放 `$PWD/outputs/tmp/`。未指定输出时默认 `outputs/image-generation/generated.png`，基于当前工作目录。
+- 所有命令均无交互，可显式加 `--non-interactive`。HTTPS 使用系统信任库验证证书。
 
-## 必须遵守
+## 配置与边界
 
-1. 优先使用本 skill 的 CLI 路径完成图片生成与编辑。
-2. adapter 仅由 `provider/endpoint` 配置决定，只能是 `openai`、`gemini`、`seedream`。
-3. 调用模型前，必须在所选 endpoint 的 `models.<exact-model-id>` 表中命中；未命中立即停止。
-4. 每个 endpoint 独立配置 `adapter`、`base_url`、`api_key`/`api_key_env` 和模型 allowlist。禁止跨 endpoint 借用凭据或静默回退。
-5. 只发送模型 policy 中明确声明的 capability。CLI 的显式参数不受支持时必须报错，不能丢弃。
-6. `imggen models` 仅用于诊断远端可见性；远端可见但本地未配置的模型仍然被阻止。
-7. 不输出、记录或回显 key。需要新 key、base URL 或模型授权时，请用户修改配置。
+配置依次查找：当前工作目录、skill 目录、最近 Git 根目录、`~/.agents/agent_config.toml`，命中第一个文件后停止，不合并。`--config PATH` 优先，其次保留 `IMAGEGEN_CONFIG` 显式覆盖。项目配置缺少生图 section 时，显式使用 `--config ~/.agents/agent_config.toml`。
 
-配置结构和迁移方式见 [references/configuration.md](references/configuration.md)，adapter/模型差异见 [references/capability-matrix.md](references/capability-matrix.md)。
+provider、endpoint、默认模型及精确模型 ID 均取自 `agent_config.toml`，不绑定任何服务商、主机或组名。同 provider 可用 `api_key = "@provider"` 显式共用凭据，也可分别配置 endpoint 凭据。结构见 [configuration.md](references/configuration.md)。
+
+| 模型家族（配置示例） | 协议匹配与用途 |
+| --- | --- |
+| GPT Image 2.6 | `openai`：Images 生图、参考图编辑；mask、透明底等按实际入口 policy 开放 |
+| Nano Banana 2.1（也可能配置为 nana-banana 别名） | `gemini`：generateContent、多参考图、比例和分辨率参数 |
+| Seedream | `seedream`：Ark Images 生图、参考图编辑；序列输出、坐标交互按能力开放 |
+| 其他或未来模型 | 根据实际协议选择 adapter，配置精确 ID 与参数能力，不依据名字猜测 |
+
+以上是协议匹配指引，不是模型白名单。实际 ID、别名、版本与能力以配置及服务文档为准；不要自动修正 `nana/nano` 拼写。兼容网关可能提供不同协议，应以 endpoint 契约为准。见 [capability-matrix.md](references/capability-matrix.md)。
+
+- endpoint 必须显式配置 `adapter`、`base_url`、凭据或同 provider 引用、精确 `models` 白名单。adapter 只允许 `openai`、`gemini`、`seedream`。
+- 显式参数必须被模型 capability 和取值列表支持，否则请求前报错。不能丢弃用户要求或借用其他 provider 凭据。
+- 用户未指定模型时，Agent 优先检查默认模型；能力不足可选择同 provider 内已配置、满足需求的模型或其他 endpoint，并说明选择理由。跨 provider 前先说明原因及差异；不得静默替换用户明确指定的模型。
+- 这是 Agent 的请求前选择规则，CLI 本身不会自动选模或在失败后切换。调用时用 `-p/-e/-m` 固定选中项；网络错误不能证明应该换模型。多个候选均适用时优先当前 endpoint，仍无法确定时询问用户。
+- 不能把 group 别名替换成白名单外的上游 ID，不能把远端目录里的模型自动加入配置。
+- `imggen list` 不显示 Key；`imggen models` 仅诊断目录。配置、日志、报告和示例均不回显真实凭据。
 
 ## 工作流
 
-### 1. 判断操作
+### 1. 判断素材与操作
 
-- 纯文字新建图片：`generate`
-- 一张或多张参考图上的语义修改：`edit`
-- OpenAI alpha mask 局部修改：`edit --mask`
-- Seedream 5.0 Pro 点选/框选并连续迭代：`interactive`
-- 多个独立生成任务：`generate-batch`
-- 模型原生透明底（仅声明 `background` capability 的模型，如官方 gpt-image-2/gpt-image-1.5）：`generate/edit --background transparent`
-- 一般去背景/透明底：`remove-background`（优先 matting，配置不可用时回退 `chroma-key`）
-- 明确的纯色背景转透明或需要手调关键色：`chroma-key`
+先判断最终资产是否需要 AI 位图。既有 SVG、图标库、可编辑设计源的小改动优先沿用原资产；照片、绘画、游戏精灵等位图需求使用生图，避免以 SVG/HTML 占位图代替。
 
-编辑前先查看参考图，确认用户指的是哪一侧、哪个主体或哪块区域。若目标清楚，直接执行；只有会实质改变结果的缺失信息才需要询问。
+区分用户意图和 CLI 操作：
 
-原生透明底与后处理去背景是两条路径：模型 policy 未声明 `background` 时（gpt-image-2-vip、Grok Imagine、Nano Banana、Seedream 等），`--background` 会在请求前被拦截，应改用 `remove-background`。
+- 纯文本新建：`generate`。
+- 参考图引导的新图、修改原图、多图合成：CLI 都使用 `edit --image` 传图，但 prompt 必须说明究竟是新建还是保留原图进行修改。
+- 每张输入图按顺序标注角色：编辑目标、风格参考、构图参考、人物设定或合成素材。编辑前查看所有目标图。
+- 不同资产使用独立 prompt 或 `generate-batch` job；`-n` 只表示同一 prompt 的多个变体，并受模型限制。
+- 区域编辑使用支持的 `--mask`；mask 是软引导，仍需说明区域与保持项。
 
-### 2. 选择 endpoint 和模型
+### 2. 准备与检查 prompt
 
-```bash
-uv run --project {SCRIPTS_DIR} imggen list
-uv run --project {SCRIPTS_DIR} imggen models -p primary -e seedream
-```
+详细需求只整理结构，不增加创作要求；模糊需求才补充能改善结果的构图、材质、光线和用途。人物、道具、品牌、配色、剧情和左右布局必须有用户意图或现有画面的依据。
 
-用户未指定时使用配置默认值。若默认模型没有本次操作或参数所需 capability，选择同一 endpoint allowlist 中明确支持的模型；不能自行切换 endpoint。
+编辑每轮重复关键保持项，写清改变内容、目标位置、输入角色与遮挡关系。图片内文字逐字引用，说明排版与不添加其他文字。
 
-### 3. 准备 prompt
+CLI 可用 `--scene/--subject/--style/...` 结构化字段；已有完整 prompt 文件时用 `--prompt-file ... --no-augment`。`Asset type`、`Input images` 是 prompt 内容，不是 CLI 参数。原则见 [prompting.md](references/prompting.md)，游戏素材、封面、合成和编辑示例见 [sample-prompts.md](references/sample-prompts.md)。
 
-保留用户意图、人物身份和必须不变的内容。编辑 prompt 要同时写清：
+### 3. 验证与执行
 
-- 要改变什么；
-- 在哪里改变；
-- 哪些内容必须保持不变；
-- 构图、相机、光线、材质和文字要求。
-
-CLI 默认把 prompt 和 `--scene/--subject/--style/...` 组织成结构化段落；原样发送时使用 `--no-augment`。完整字段见 [references/prompting.md](references/prompting.md)。
-
-### 4. 先验证，再调用
-
-高成本或复杂请求可先 `--dry-run`。dry-run 仍会执行配置、模型、文件和 capability 校验，但不会发网络请求或写图片。
+先读取 `imggen list`。以下大括号为占位符，替换为配置中的名称；参数也须经过对应 policy 校验。`--config` 使用实际选定文件。
 
 ```bash
+uv run --project {SCRIPTS_DIR} imggen list --config ~/.agents/agent_config.toml
+uv run --project {SCRIPTS_DIR} imggen models --config ~/.agents/agent_config.toml -p {PROVIDER} -e {OPENAI_ENDPOINT}
+uv run --project {SCRIPTS_DIR} imggen models --config ~/.agents/agent_config.toml -p {PROVIDER} -e {GEMINI_ENDPOINT}
+
+# 先验证；移除 --dry-run 才调用模型
 uv run --project {SCRIPTS_DIR} imggen generate \
-  --prompt "夜雨中的末日都市屋顶" \
-  -p primary -e openai -m gpt-image-1.5 \
-  --size 1536x1024 --quality high --output-format png \
-  --out ./roof.png --dry-run
-```
+  --config ~/.agents/agent_config.toml -p {PROVIDER} -e {OPENAI_ENDPOINT} -m {GPT_MODEL} \
+  --prompt "夜雨中的末日都市屋顶，电影概念图" --size 1536x1024 \
+  --quality medium --output-format png --out "$PWD/outputs/roof.png" --dry-run
 
-### 5. 生成或编辑
-
-```bash
-# 生成
-uv run --project {SCRIPTS_DIR} imggen generate "电影感末日城市" \
-  -p primary -e openai -m gpt-image-1.5 \
-  --size 1536x1024 --quality high -o ./city.png
-
-# 多参考图语义编辑；--image 可重复
+# 多参考图编辑；图的顺序对应 prompt 中的角色
 uv run --project {SCRIPTS_DIR} imggen edit \
-  --prompt "保留人物身份和服装，只调整腿部姿态" \
+  --config ~/.agents/agent_config.toml -p {PROVIDER} -e {GEMINI_ENDPOINT} -m {NANO_MODEL} \
   --image ./scene.png --image ./character-sheet.png \
-  -p primary -e gemini -m gemini-3-pro-image-preview \
-  --aspect-ratio 9:16 --image-size 2K -o ./edited.png
+  --prompt "图1是待编辑场景，图2是人物设定。将图2人物放入图1，保留人物身份和图1相机位置" \
+  --aspect-ratio 16:9 --image-size 2K --out "$PWD/outputs/composite.png"
 
-# OpenAI mask 编辑
-uv run --project {SCRIPTS_DIR} imggen edit \
-  --prompt "只替换透明 mask 区域" --image ./input.png --mask ./mask.png \
-  -p primary -e openai -m gpt-image-1.5 -o ./masked.png
-
-# 官方 gpt-image-2 原生透明背景（preview，仅 png/webp 带 alpha）
+# 原生透明底：仅用于配置支持 background 和 PNG 的模型
 uv run --project {SCRIPTS_DIR} imggen generate \
-  --prompt "一只玻璃茶壶，产品摄影" --background transparent \
-  -p primary -e openai -m gpt-image-2 --output-format png -o ./teapot.png
+  --config ~/.agents/agent_config.toml -p {PROVIDER} -e {OPENAI_ENDPOINT} -m {GPT_MODEL} \
+  --prompt "一个薄荷绿玩具货车图标，主体独立，保留真实透明通道，无地面、棋盘格或投影" \
+  --background transparent --output-format png --size 1024x1024 \
+  --out "$PWD/outputs/van.png"
 
-# API易 gpt-image-2-vip 多图融合：image 顺序对应 prompt 中「图1/图2/图3」；
-# size 传 auto 跟随被修改图比例，或 30 档锁定；该模型固定单张输出
+# Seedream 基础参考图编辑；坐标会话另见扩展章节
 uv run --project {SCRIPTS_DIR} imggen edit \
-  --prompt "把图1的人物放进图2的场景，参考图3的画风" \
-  --image ./ref1.png --image ./ref2.png --image ./ref3.png \
-  -p apiyi -e openai-compatible -m gpt-image-2-vip \
-  --size auto -o ./merged.png
-
-# API易 Grok Imagine 编辑：1–4 张参考图，第一张决定输出画幅，无 mask/size 参数
-uv run --project {SCRIPTS_DIR} imggen edit \
-  --prompt "把背景换成海边黄昏，其余保持不变" --image ./photo.png \
-  -p apiyi -e openai-compatible -m grok-imagine-image -o ./edited.png
-
-# API易 Nano Banana（Gemini 原生协议）编辑
-uv run --project {SCRIPTS_DIR} imggen edit \
-  --prompt "把这两张图里的人物合成到同一个办公室场景中" \
-  --image ./person1.png --image ./person2.png \
-  -p apiyi -e gemini -m gemini-3-pro-image-preview \
-  --aspect-ratio 16:9 --image-size 2K -o ./office.png
+  --config ~/.agents/agent_config.toml -p {PROVIDER} -e {SEEDREAM_ENDPOINT} -m {SEEDREAM_MODEL} \
+  --image ./scene.png --prompt "保持构图和主体，只把天空改为晚霞" \
+  --out "$PWD/outputs/seedream-edit.png"
 ```
 
-`--out` 已存在时默认拒绝覆盖；明确覆盖才加 `--force`。`--downscale-max-dim` 会在原图之外生成带 `-small` 后缀的缩略副本。
+输出已存在时拒绝覆盖；用户明确要求覆盖才加 `--force`，否则另存版本名。`--downscale-max-dim` 额外生成 `-small` 副本。完整参数、批处理与重试见 [cli.md](references/cli.md)。dry-run 不联网、不写图片，也不能证明上游真实能力可用。
 
-### 6. Seedream 5.0 Pro 交互编辑
+GPT Image 的 quality、格式和参考图上限随服务入口而变，不能把原厂、代理或组成员能力混用。Gemini 使用 `--aspect-ratio` / `--image-size`，Seedream 使用其已声明参数；均按配置校验，不能用 OpenAI 参数冒充。
 
-交互坐标必须是官方 `0–999` 坐标。已经是归一化坐标时直接传 `--point X,Y` 或 `--bbox X1,Y1,X2,Y2`；从展示像素坐标转换时同时传 `--canvas-size WIDTHxHEIGHT`。
+### 4. 透明背景与后处理
 
-```bash
-# 创建会话并执行第一轮
-uv run --project {SCRIPTS_DIR} imggen interactive start \
-  --session ./outputs/edit-session.json --image ./input.png \
-  --bbox 320,480,760,900 --canvas-size 1080x1440 \
-  --prompt "将框内手提包替换为黑色手枪套" \
-  -p primary -e seedream -m doubao-seedream-5-0-pro-260628
-
-# 下一轮自动以上一轮成功产物作为参考图
-uv run --project {SCRIPTS_DIR} imggen interactive edit \
-  --session ./outputs/edit-session.json --point 520,640 --canvas-size 1080x1440 \
-  --prompt "把此处金属扣改成暗红色"
-
-# 状态查看与失败恢复
-uv run --project {SCRIPTS_DIR} imggen interactive show --session ./outputs/edit-session.json
-uv run --project {SCRIPTS_DIR} imggen interactive retry --session ./outputs/edit-session.json
-```
-
-可先在 `interactive start` 末尾追加 `--dry-run` 验证坐标、模型与 capability；dry-run 不创建 session。
-
-会话固定 provider/endpoint/model，记录每轮输入、标注、引用图、参数、输出与失败信息；禁止中途换 endpoint。详细协议见 [references/seedream-interactive.md](references/seedream-interactive.md)。
-
-### 7. 批量与透明背景
-
-```bash
-uv run --project {SCRIPTS_DIR} imggen generate-batch \
-  --input ./jobs.jsonl --out-dir ./outputs --concurrency 3 \
-  -p primary -e openai -m gpt-image-1.5
-
-uv run --project {SCRIPTS_DIR} imggen chroma-key \
-  --input ./green.png --out ./transparent.png \
-  --auto-key corners --soft-matte --despill
-```
-
-普通去背景优先使用统一入口：
+原生透明与后处理是两条路径。支持原生透明时直接请求；不支持时可调用：
 
 ```bash
 uv run --project {SCRIPTS_DIR} imggen remove-background \
-  --input ./generated.png --out ./transparent.png
+  --input ./generated.png --out "$PWD/outputs/transparent.png" \
+  --config ~/.agents/agent_config.toml
 ```
 
-该命令先调用独立 `matting` skill 的实时状态与算法探测；只有 `[matting]` 配置有效且服务可用时才提交任务。配置缺失、无效、服务不可达或未安装 matting skill 时，会在结果 JSON 中写明 `fallback_reason`，再使用现有 `chroma-key`。一旦探测已成功，后续任务提交、轮询或下载失败会直接报错，不静默回退。算法选择与配置见 `../matting/SKILL.md`；语义复杂的人物、发丝、玻璃、烟雾等素材在执行前仍要查看原图。
+`remove-background` 先探测独立 matting skill 的配置与实时能力；不可用时记录 `fallback_reason` 并回退 chroma-key。探测成功后的提交、轮询或下载失败直接报错，不静默回退。复杂发丝、玻璃、烟雾先看原图，读取已安装 matting skill 的指令再选择算法。纯色关键色调整可直接用 `chroma-key`。
 
-JSONL、重试、输出与全部参数见 [references/cli.md](references/cli.md)。
+原生透明请求在调用前检查输出后缀，PNG/WebP 之外的路径会报错；模型 policy 还可进一步限制格式。返回图必须同时有可见主体和实际透明像素，否则不保存为合格产物。白色或棋盘格画面不能代替 alpha。
 
-## 交付
+### 5. 验收、迭代与交付
 
-完成后报告 adapter、endpoint、模型、输出绝对路径和已执行的关键约束。若生成了图片，在支持本地媒体展示的客户端中显示最终图片。不要泄露凭据，也不要声称未实际验证的 provider 功能可用。
+查看实际产物，检查主体、风格、构图、文字拼写、身份、保持项和禁用元素；透明图还要检查 alpha、白边和阴影。尺寸与模型响应不符时如实说明，不把缩放冒充原生分辨率。
 
-技术实现索引见 [reference.md](reference.md)。
+每轮集中修改一个问题，重复关键保持项并另存；持续偏离时重新检查输入角色和 prompt。批量交付逐项检查，每个最终资产都保存到工作区。项目引用的图片不能只留在宿主工具缓存，按用户用途更新消费路径。
+
+交付最终图片、绝对路径、最终 prompt 或 prompt 文件、provider/endpoint/模型别名、关键参数与验收结果。区分本地校验、目录可见和真实生成测试；group 的实际命中后端只有取得路由证据时才报告。
+
+## 扩展与维护验证
+
+已配置 Seedream endpoint 时可直接生图和参考图编辑；只有模型声明 `interactive_edit` 才使用坐标连续编辑，按 [seedream-interactive.md](references/seedream-interactive.md) 使用。技术模块见 [reference.md](reference.md)。
+
+同协议且参数已能表达的新模型，只需新增配置 policy；新增动态参数需扩展 CLI、请求结构与 adapter，不同协议需扩展 adapter。不要因模型名称不熟悉而拒绝已配置且匹配协议的模型，也不要承诺仅填 ID 就能支持任意 API。
+
+修改代码后，以 Python 3.13+ 执行编译与回归，测试临时目录位于当前工作区：
+
+```bash
+mkdir -p "$PWD/outputs/tmp/image-generation"
+uv run --project {SCRIPTS_DIR} --group dev python -m compileall -q {SCRIPTS_DIR}/imggen
+uv run --project {SCRIPTS_DIR} --group dev python -m pytest {SCRIPTS_DIR}/tests -q \
+  --basetemp "$PWD/outputs/tmp/image-generation/pytest-tmp" \
+  -o cache_dir="$PWD/outputs/tmp/image-generation/pytest-cache"
+```

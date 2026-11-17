@@ -221,6 +221,12 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 
 ## 更新记录
 
+### 2026-11-17
+
+- 更新 `image-generation`：保持 provider 与模型由配置决定，提供 OpenAI、Gemini、Seedream 通用模板；明确默认模型优先、同 provider 按能力选择入口、显式模型不静默替换及新协议扩展边界。
+- 加固 `image-generation` 请求与交付契约：补齐全局配置兜底、provider 凭据显式复用、系统证书信任、Gemini 比例与分辨率校验及 thought 图片过滤；透明请求检查输出后缀与实际 alpha，默认输出放入当前工作目录的 `outputs/`。
+- 同步提示词扩写边界、参考图角色、生成后验收与中文样例，保留 hc-88 历史验证快照；63 项本地回归测试通过，历史实测与本地验证分别记录。
+
 ### 2026-10-29
 
 - 升级 `shared/agent-config` 共享模板：新增 `find_skill_dir` 与 `find_skill_scripts` 跨 Skill 统一查找能力（支持环境变量 `<SKILL>_SKILL_DIR`、项目级 `.agents/.claude/skills` 与全局 `~/.agents/~/.claude/skills` 优先级解析及软链跟随），补充单元测试与 GitHub 子目录依赖说明。

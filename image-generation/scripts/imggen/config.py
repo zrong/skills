@@ -10,6 +10,7 @@ from typing import Any
 import tomllib
 
 from imggen.models import ConfigError, EndpointConfig, ModelPolicy
+from imggen import agent_config
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
@@ -19,27 +20,8 @@ _ENV_VALUE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 
 def find_config(explicit: str | Path | None = None) -> Path:
     """Resolve config without silently crossing into unrelated files."""
-    candidates: list[Path] = []
-    if explicit:
-        candidates.append(Path(explicit).expanduser())
-    elif os.environ.get("IMAGEGEN_CONFIG"):
-        candidates.append(Path(os.environ["IMAGEGEN_CONFIG"]).expanduser())
-    else:
-        candidates.extend(
-            [Path.cwd() / "agent_config.toml", SKILL_DIR / "agent_config.toml"]
-        )
-        for parent in (Path.cwd(), *Path.cwd().parents):
-            if (parent / ".git").exists():
-                candidates.append(parent / "agent_config.toml")
-                break
-
-    for candidate in dict.fromkeys(path.resolve() for path in candidates):
-        if candidate.is_file():
-            return candidate
-    searched = ", ".join(str(path) for path in candidates) or "(无候选路径)"
-    raise FileNotFoundError(
-        f"未找到 agent_config.toml；搜索了: {searched}\n"
-        f"可设置 --config/IMAGEGEN_CONFIG，示例: {CONFIG_EXAMPLE_PATH}"
+    return agent_config.find_config(
+        SKILL_DIR, path=explicit or os.environ.get("IMAGEGEN_CONFIG")
     )
 
 
@@ -54,7 +36,10 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
 def _image_config(config: dict[str, Any]) -> dict[str, Any]:
     value = config.get("image-generation")
     if not isinstance(value, dict):
-        raise ConfigError("缺少 [image-generation] 配置")
+        raise ConfigError(
+            "命中的配置文件缺少 [image-generation]；不会合并其他文件，"
+            "可用 --config ~/.agents/agent_config.toml 显式选择全局配置"
+        )
     return value
 
 
@@ -65,11 +50,15 @@ def _secret(value: Any, env_name: Any, label: str, inherited: Any = None) -> str
             raise ConfigError(f"{label}.api_key_env 指向的环境变量未设置: {env_name}")
         return resolved
     if value == "@provider":
-        if not isinstance(inherited, str) or not inherited:
+        if not isinstance(inherited, dict):
             raise ConfigError(
-                f"{label}.api_key=@provider，但 provider 层没有可引用的 api_key"
+                f"{label}.api_key=@provider，但 provider 层没有可引用的凭据"
             )
-        value = inherited
+        return _secret(
+            inherited.get("api_key"),
+            inherited.get("api_key_env"),
+            f"{label} 所属 provider",
+        )
     if not isinstance(value, str) or not value:
         raise ConfigError(f"{label} 必须独立配置 api_key 或 api_key_env")
     match = _ENV_VALUE.fullmatch(value)
@@ -123,9 +112,7 @@ def _parse_endpoint(
         endpoint_key=endpoint_key,
         adapter=adapter,
         base_url=base_url,
-        api_key=_secret(
-            raw.get("api_key"), raw.get("api_key_env"), label, provider.get("api_key")
-        ),
+        api_key=_secret(raw.get("api_key"), raw.get("api_key_env"), label, provider),
         auth=auth,
         default_model=default_model,
         models=models,

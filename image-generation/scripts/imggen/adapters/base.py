@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import ssl
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
 import httpx
+import truststore
 
 from imggen.models import EndpointConfig, ImageArtifact, ImageRequest, ImggenError
 
@@ -45,7 +47,11 @@ class ImageAdapter(ABC):
         raise NotImplementedError
 
     def _client(self) -> httpx.Client:
-        return httpx.Client(timeout=self.endpoint.timeout, follow_redirects=True)
+        return httpx.Client(
+            timeout=self.endpoint.timeout,
+            follow_redirects=True,
+            verify=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
+        )
 
     def _download_or_decode(
         self, item: dict[str, Any], client: httpx.Client

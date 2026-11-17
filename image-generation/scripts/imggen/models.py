@@ -34,6 +34,8 @@ class ModelPolicy:
     sizes: tuple[str, ...] = ()
     qualities: tuple[str, ...] = ()
     output_formats: tuple[str, ...] = ()
+    aspect_ratios: tuple[str, ...] = ()
+    image_sizes: tuple[str, ...] = ()
     max_references: int = 0
     max_outputs: int = 1
     options: dict[str, Any] = field(default_factory=dict)
@@ -69,6 +71,8 @@ class ModelPolicy:
             sizes=tuple(str(v) for v in data.get("sizes", [])),
             qualities=tuple(str(v) for v in data.get("qualities", [])),
             output_formats=tuple(str(v) for v in data.get("output_formats", [])),
+            aspect_ratios=tuple(str(v) for v in data.get("aspect_ratios", [])),
+            image_sizes=tuple(str(v) for v in data.get("image_sizes", [])),
             max_references=int(data.get("max_references", 0)),
             max_outputs=int(data.get("max_outputs", 1)),
             options=dict(data.get("options", {})),
@@ -84,7 +88,7 @@ class EndpointConfig:
     endpoint_key: str
     adapter: str
     base_url: str
-    api_key: str
+    api_key: str = field(repr=False)
     auth: str
     default_model: str
     models: dict[str, ModelPolicy]

@@ -73,6 +73,8 @@ class GeminiAdapter(ImageAdapter):
                 if not candidates:
                     raise AdapterResponseError("Gemini 响应中没有 candidates")
                 for part in candidates[0].get("content", {}).get("parts", []):
+                    if part.get("thought"):
+                        continue
                     inline = part.get("inlineData") or part.get("inline_data")
                     if inline and inline.get("data"):
                         artifacts.append(

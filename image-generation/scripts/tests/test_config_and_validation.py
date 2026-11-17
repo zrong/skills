@@ -21,9 +21,9 @@ from imggen.service import execute, validate_request
 
 @pytest.fixture
 def example_openai_endpoint(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test-example-key")
+    monkeypatch.setenv("IMAGE_API_KEY", "test-example-key")
     return get_endpoint_config(
-        "primary", "openai", config_path=config_module.CONFIG_EXAMPLE_PATH
+        "example", "openai", config_path=config_module.CONFIG_EXAMPLE_PATH
     )
 
 
@@ -44,7 +44,7 @@ def test_example_gpt_image_2_rejects_input_fidelity_before_adapter(
             ImageRequest(
                 operation="edit",
                 prompt="Preserve identity",
-                model=example_openai_endpoint.resolve_model("gpt-image-2", "edit"),
+                model=example_openai_endpoint.resolve_model("gpt-image-2.6", "edit"),
                 references=[reference],
                 input_fidelity=fidelity,
             ),
@@ -64,7 +64,7 @@ def test_example_gpt_image_2_accepts_supported_sizes(
         ImageRequest(
             operation=operation,
             prompt="Draw a landscape",
-            model=example_openai_endpoint.resolve_model("gpt-image-2", operation),
+            model=example_openai_endpoint.resolve_model("gpt-image-2.6", operation),
             references=[reference] if operation == "edit" else [],
             size=size,
         )
@@ -90,7 +90,7 @@ def test_example_gpt_image_2_rejects_invalid_sizes(
             ImageRequest(
                 operation="generate",
                 prompt="Draw a landscape",
-                model=example_openai_endpoint.resolve_model("gpt-image-2", "generate"),
+                model=example_openai_endpoint.resolve_model("gpt-image-2.6", "generate"),
                 size=size,
             )
         )

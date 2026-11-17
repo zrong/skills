@@ -6,6 +6,7 @@
 scripts/imggen/
 ├── cli.py                # argparse 统一 CLI、batch、interactive
 ├── config.py             # 配置发现、endpoint 凭据、精确模型 allowlist
+├── agent_config.py       # 随包分发的公共配置/Skill 查找模板
 ├── models.py             # EndpointConfig / ModelPolicy / ImageRequest
 ├── service.py            # capability 校验与瞬时错误重试
 ├── prompting.py          # prompt-file 与结构化 prompt
@@ -35,5 +36,6 @@ scripts/imggen/
 - [能力矩阵](references/capability-matrix.md)
 - [完整 CLI](references/cli.md)
 - [Prompt 结构](references/prompting.md)
+- [中文提示词样例](references/sample-prompts.md)
 - [Seedream 交互编辑](references/seedream-interactive.md)
 - [系统 imagegen 迁移审计](references/migration-audit.md)

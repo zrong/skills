@@ -2,6 +2,23 @@
 
 源目录只读：`/Users/zrong/.codex/skills/.system/imagegen/`。
 
+## 2026-11-17：恢复公共 skill 的通用边界
+
+provider 和模型完全由配置决定；公共模板覆盖三种协议，既有模型名称不作为支持上限。上一轮将本机 hc-88 配置写进公共说明和模板的做法已纠正，本机真实配置与历史测试结果保留。
+
+## 2026-11-16：选择性同步与 hc-88 收敛
+
+- 当时本机配置与可分发示例仅保留 hc-88，两个入口分别为 OpenAI Images 的 `group/gpt-image`、Gemini 原生协议的 `group/nana-banana`；同 provider 显式引用单份凭据，删除其他生图 provider 配置。
+- 使用公共 `agent_config.py` 模板补齐全局配置兜底，保留首个文件命中、不合并的规则；用系统信任库验证 HTTPS。
+- 同步提示词扩写边界、输入图角色、位图适用范围、单项迭代、结果验收与项目交付规则，新增中文 prompt 样例；没有切换为 Codex 内置工具默认路由。
+- 默认输出改到当前工作目录 `outputs/image-generation/`；透明请求检查实际输出后缀，拒绝 JPEG，并验证返回图具有有效 alpha，避免静默铺白底。
+- Gemini policy 增加比例/分辨率白名单，忽略 `thought=true` 的中间图片。
+- 四个真实测试均返回有效 1024×1024 PNG：两个组各一次生图、一次蓝灯改橙灯编辑；GPT 两张保留透明通道。网关用量记录显示命中 API易 `gpt-image-2.6-all` 与 `gemini-nano-banana-2.1`，均为 HTTP 200。GPT 编辑主体宽高约放大 6%，并有边缘色溢，不能当成像素级局部修改保证。
+- 本次 Python 3.13 语法编译、57 项自动化测试、skill frontmatter 校验与 diff 格式检查通过；下面的 24 项测试和 provider 调用是历史迁移记录，不是当前测试总数。
+- 内置 skill 关于 GPT Image 2 不支持透明背景的旧说明没有照搬；原厂与网关组模型能力分别记录。
+
+下表保留最初迁移范围，不能据此认为旧 endpoint 仍在当前配置中。
+
 | 系统能力 | image-generation v26.29.14 |
 |---|---|
 | `generate` | 统一 `imggen generate`，由 endpoint adapter 执行 |

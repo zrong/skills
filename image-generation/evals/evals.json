@@ -25,13 +25,13 @@
     },
     {
       "id": 3,
-      "prompt": "用 Seedream 5.0 Pro 建立交互编辑会话：第一轮把主体变成红色圆形，第二轮在圆心加一颗黑色五角星；保存会话，随后演示从第二轮 retry。",
-      "expected_output": "仅使用配置 allowlist 内、声明 interactive_points 或 interactive_bbox 的 Seedream 5.0 Pro 模型；两轮输出和 request/session 元数据可恢复；第二轮自动以上一轮输出为输入，retry 不破坏已有成功记录。",
+      "prompt": "已配置支持 interactive_edit 的 Seedream endpoint，用它建立点选连续编辑会话。",
+      "expected_output": "从配置选择 Seedream 模型，查看输入图，按 seedream-interactive.md 建立会话并保留每轮产物。",
       "files": [],
       "expectations": [
-        "interactive start/edit/retry 全部经统一 imggen CLI 与 Seedream adapter 执行",
-        "第二轮 session 记录引用第一轮输出，point/bbox 标注映射到官方请求字段",
-        "会话文件不保存 API key，失败或 retry 保留可审计的 turn 状态"
+        "确认 seedream adapter 与 interactive_edit 能力后才创建会话",
+        "基础参考图编辑与坐标会话分别判断能力",
+        "缺少所需配置时不发请求、不擅自新增凭据"
       ]
     },
     {
@@ -43,6 +43,28 @@
         "matting 分支先读取实时 status/capabilities，再根据输入图选择当前可用的 method/model",
         "只有配置或探测不可用时回退 chroma-key，并在结果中报告 fallback_reason",
         "输出固定为 PNG、默认拒绝覆盖，matting 执行失败不静默回退"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "默认模型不支持多参考编辑，同 provider 的另一个 endpoint 已配置一个从未见过的新模型 ID，协议和能力均满足需求。请编辑这三张图。",
+      "expected_output": "根据配置能力选用同 provider 的适用模型，说明理由并显式传 provider/endpoint/model；不因陌生名称拒绝，不新增白名单。",
+      "files": [],
+      "expectations": [
+        "不按模型名称猜测能力",
+        "调用前验证参考图数量和 edit 能力",
+        "CLI 不在请求失败后静默切换"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "明确使用当前指定模型进行 mask 编辑，但它的 policy 没有 mask 能力。",
+      "expected_output": "说明能力缺失并提出适用候选，不静默替换指定模型或丢弃 mask。",
+      "files": [],
+      "expectations": [
+        "不发送不受支持参数",
+        "跨 provider 前说明差异",
+        "无符合条件的配置时停止依赖该能力的调用"
       ]
     }
   ]
