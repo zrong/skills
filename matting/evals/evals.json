@@ -15,8 +15,8 @@
     },
     {
       "id": 3,
-      "prompt": "用 image-generation 把生成好的产品图去背景；如果 matting 没配置就用原来的办法。",
-      "expected_output": "通过 imggen remove-background 探测 matting；配置有效且服务可用时调用 matting，配置缺失/不可达时明确回退到 chroma-key；已探测可用后的处理失败不静默回退。",
+      "prompt": "单独使用 matting 把产品图去背景并输出透明 PNG；目前未配置 matting-api。",
+      "expected_output": "通过 matting CLI 检查配置与服务状态；缺少配置时明确报告 matting-api 不可用，保留输入图。",
       "files": []
     }
   ]

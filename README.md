@@ -91,14 +91,14 @@ MCP 服务器自动部署工具。
 
 ### image-generation
 
-AI 图片生成与编辑工具，通过独立 OpenAI、Gemini 原生和 Seedream adapter 调用图片 API。
+AI 图片生成与编辑工具，Agent 默认优先 Sorb MCP；用户指定 API 或 Sorb 不满足需求时，通过独立 CLI 的 OpenAI、Gemini、Seedream adapter 调用图片 API。
 
 - 当用户说"生成图片"、"改图"、"参考图编辑"、"封面图"、"Gemini 生图"、"Seedream"时自动激活
-- endpoint 独立配置 adapter/base_url/key，并用精确模型 allowlist 与 capability policy 在请求前拦截越权调用
+- API 连接配置地址、凭据与精确模型绑定，协议及能力由随包分发的入口档案维护
 - 支持生成、mask/多参考图编辑、JSONL 并发、downscale、去背景和防覆盖输出
 - 支持 Seedream 5.0 Pro 点选/框选坐标协议与可恢复的连续编辑 session
-- 内置 API易聚合网关示例配置（gpt-image-2-vip、Grok Imagine、Nano Banana）；官方 gpt-image-2 支持原生透明背景，未声明该能力的模型统一走 `remove-background` 后处理
-- 去背景时优先调用独立 matting skill；配置缺失或服务不可用时明确回退现有 chroma-key
+- API 入口使用内置能力档案校验参数；Sorb 按实时能力与 schema 调用，互不套用参数限制
+- 生图流程内按需通过 Sorb MCP 抠图或超分。Sorb 不可用时，仅对适合的纯色背景使用内置色键，否则保留原图并说明未完成的步骤。
 
 ### matting
 
@@ -107,7 +107,6 @@ AI 图片生成与编辑工具，通过独立 OpenAI、Gemini 原生和 Seedream
 - 每次执行前读取服务状态、队列、实时 methods/models 与可证明兼容的组合
 - 检查已有 alpha、边框颜色/均匀度、绿蓝幕和亮度分布，自动选择 BiRefNet、InSPyReNet、Luma 或 CorridorKey 组合
 - 支持显式算法/模型、dry-run、异步任务轮询、透明 PNG 验证、原子写入和防覆盖
-- 可由 image-generation 的 `remove-background` 统一入口调用
 
 ### upscale
 
@@ -220,6 +219,11 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 - [`shared/agent-config`](shared/agent-config/README.md)：`agent_config.toml` 的跨平台查找、全局兜底、显式路径、配置示例和测试模板。创建新 skill 时复制实现，运行时不依赖仓库共享目录。
 
 ## 更新记录
+
+### 2026-11-20
+
+- `image-generation` 的生图、编辑及按需抠图/超分默认优先 Sorb MCP。生图和编辑可直接指定图片 API，也可在提交前确认 Sorb 不可用时回退。后处理按实时能力、传输条件及用户指定的路径执行，待确认时交付工作台入口并跟踪原请求。
+- 移除 `image-generation` 对独立 `matting` / `upscale` Skill 的联动。后处理不可用时，仅对适合的纯色背景尝试内置色键，否则保留原图并说明未完成的步骤；`remove-background` 保留为本地色键命令。
 
 ### 2026-11-17
 

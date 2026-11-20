@@ -1,14 +1,12 @@
 ---
 name: matting
-description: 通过独立 matting-api 为本地图片抠图、去背景并输出透明 PNG。每次先读取服务状态、队列、实时算法和模型能力，再检查输入图的 alpha、边框颜色、均匀度与亮度特征，自动选择可用的 BiRefNet、InSPyReNet、Luma 或 CorridorKey 组合；也支持显式算法/模型。用户提到抠图、去背景、透明底、绿幕/蓝幕、人物/产品/Logo/特效分离，或 image-generation 生成图需要透明化时都应使用。配置缺失或服务不可用时，由调用方明确回退到现有本地方法，不能伪装成 matting-api 成功。
+description: 通过独立 matting-api 为本地图片抠图、去背景并输出透明 PNG。每次先读取服务状态、队列、实时算法和模型能力，再检查输入图的 alpha、边框颜色、均匀度与亮度特征，自动选择可用的 BiRefNet、InSPyReNet、Luma 或 CorridorKey 组合；也支持显式算法/模型。用户提到抠图、去背景、透明底、绿幕/蓝幕、人物/产品/Logo/特效分离时使用。配置缺失或服务不可用时，由调用方明确回退到现有本地方法，不能伪装成 matting-api 成功。
 allowed-tools: Bash(uv run *), Read, Grep, Glob
-metadata:
-  version: "26.36.56"
 ---
 
 # Matting
 
-通过严格、非交互的 CLI 调用独立 `matting-api`。算法名、模型名和运行状态以本次服务探测结果为准；不要把 Sorb 数据库配置、历史文档或模型名称猜测当作实时能力。
+通过严格、非交互的 CLI 调用独立 `matting-api`。算法名、模型名和运行状态以本次服务探测结果为准；不要把历史文档或模型名称猜测当作实时能力。
 
 ## 路径
 
@@ -75,17 +73,6 @@ uv run --project {SCRIPTS_DIR} matting remove \
 也可用 `--parameters-file ./params.json`。显式 `--method` 与 `--model` 必须成对兼容且在实时能力中存在。
 
 高成本请求可先 `--dry-run`；它会完成配置、服务、能力、输入和选择校验，但不提交任务、不写输出。
-
-## 与 image-generation 配合
-
-当生成图需要去背景时，优先使用 image-generation 的统一入口：
-
-```bash
-uv run --project /path/to/image-generation/scripts imggen remove-background \
-  --input ./generated.png --out ./generated-transparent.png
-```
-
-该入口只有在 `[matting]` 配置有效且实时探测成功时才调用本 skill。配置缺失或服务不可用时，它会明确报告回退原因，并使用 image-generation 现有的 `chroma-key`；服务已可用但任务执行失败时不会静默回退。
 
 ## 交付
 

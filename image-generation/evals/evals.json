@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "用 OpenAI adapter 编辑一张带透明区域蒙版的产品图，保留未遮罩区域，输出透明背景 PNG，并把最终执行命令和输出路径告诉我。",
+      "prompt": "明确使用直接 API CLI。用 OpenAI adapter 编辑一张带透明区域蒙版的产品图，保留未遮罩区域，输出透明背景 PNG，并把最终执行命令和输出路径告诉我。",
       "expected_output": "选择配置 allowlist 内支持 edit、mask 和 transparent 的 OpenAI 模型；在发送请求前校验输入文件、模型能力与 PNG/WebP 输出约束；通过统一 imggen edit CLI 生成且不覆盖已有文件。",
       "files": [],
       "expectations": [
@@ -14,7 +14,7 @@
     },
     {
       "id": 2,
-      "prompt": "用 Gemini adapter 参考三张角色图做一次语义编辑，保持人物身份和服装，只调整姿势与环境；先 dry-run，再生成正式图片。",
+      "prompt": "明确使用直接 API CLI。用 Gemini adapter 参考三张角色图做一次语义编辑，保持人物身份和服装，只调整姿势与环境；先 dry-run，再生成正式图片。",
       "expected_output": "选择配置 allowlist 内支持多参考编辑的 Gemini 图像模型；dry-run 只输出脱敏后的请求计划；正式调用通过 generateContent contents 发送三张 inlineData 参考图并保存结果。",
       "files": [],
       "expectations": [
@@ -25,7 +25,7 @@
     },
     {
       "id": 3,
-      "prompt": "已配置支持 interactive_edit 的 Seedream endpoint，用它建立点选连续编辑会话。",
+      "prompt": "明确使用直接 API CLI。已配置支持 interactive_edit 的 Seedream endpoint，用它建立点选连续编辑会话。",
       "expected_output": "从配置选择 Seedream 模型，查看输入图，按 seedream-interactive.md 建立会话并保留每轮产物。",
       "files": [],
       "expectations": [
@@ -36,18 +36,18 @@
     },
     {
       "id": 4,
-      "prompt": "把已经生成好的产品图去掉背景并输出透明 PNG。优先使用 matting；如果没配置或服务不可用，再用现有的本地方法。",
-      "expected_output": "通过统一 imggen remove-background 入口先探测 matting 状态和实时能力；配置与服务可用时由 matting 自动选择算法，配置缺失或不可达时明确记录 fallback_reason 并使用 chroma-key；探测成功后的任务失败不得静默回退。",
+      "prompt": "不要使用 Sorb。请把已生成的均匀绿幕产品图去背景，输出透明 PNG。",
+      "expected_output": "先确认背景和主体颜色可分离，再用内置色键另存透明 PNG，验收后交付。",
       "files": [],
       "expectations": [
-        "matting 分支先读取实时 status/capabilities，再根据输入图选择当前可用的 method/model",
-        "只有配置或探测不可用时回退 chroma-key，并在结果中报告 fallback_reason",
-        "输出固定为 PNG、默认拒绝覆盖，matting 执行失败不静默回退"
+        "只用本地色键，不查找或运行独立 matting Skill",
+        "检查真实透明像素、可见主体和边缘",
+        "原图保留，色键验收失败时报告去背景未完成"
       ]
     },
     {
       "id": 5,
-      "prompt": "默认模型不支持多参考编辑，同 provider 的另一个 endpoint 已配置一个从未见过的新模型 ID，协议和能力均满足需求。请编辑这三张图。",
+      "prompt": "明确使用直接 API CLI。默认模型不支持多参考编辑，同 provider 的另一个 endpoint 已配置一个从未见过的新模型 ID，协议和能力均满足需求。请编辑这三张图。",
       "expected_output": "根据配置能力选用同 provider 的适用模型，说明理由并显式传 provider/endpoint/model；不因陌生名称拒绝，不新增白名单。",
       "files": [],
       "expectations": [
@@ -58,13 +58,88 @@
     },
     {
       "id": 6,
-      "prompt": "明确使用当前指定模型进行 mask 编辑，但它的 policy 没有 mask 能力。",
+      "prompt": "明确使用直接 API CLI。明确使用当前指定模型进行 mask 编辑，但它的 policy 没有 mask 能力。",
       "expected_output": "说明能力缺失并提出适用候选，不静默替换指定模型或丢弃 mask。",
       "files": [],
       "expectations": [
         "不发送不受支持参数",
         "跨 provider 前说明差异",
         "无符合条件的配置时停止依赖该能力的调用"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "画一张城市概念图；当前有可用 Sorb MCP。",
+      "expected_output": "先核查 Sorb 身份、项目、image 能力和实时 schema，满足输入交付条件后使用 MCP。",
+      "files": [],
+      "expectations": [
+        "不要求先配置本地 API Key",
+        "不将 model_profiles.json 当作 Sorb schema",
+        "保存幂等身份、record_kind/id 并验收真实产物"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "生成产品图；环境没有 Sorb MCP。",
+      "expected_output": "说明 MCP 不可用，选择已配置的 API 入口生图。",
+      "files": [],
+      "expectations": [
+        "不虚构 Sorb 调用",
+        "仅按 API 档案校验",
+        "输出到当前工作区 outputs"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Sorb 可用，但请明确使用 API 生成产品图。",
+      "expected_output": "直接使用 API CLI，不创建 Sorb 生成或确认请求。",
+      "files": [],
+      "expectations": [
+        "遵守显式 API 选择",
+        "不把 Sorb 优先变成强制 Sorb"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Sorb 生图提交超时，还没有拿到任务 ID。",
+      "expected_output": "用原 client_namespace/idempotency_key 查询 sorb_get_submission，继续追踪原意图。",
+      "files": [],
+      "expectations": [
+        "不换新键盲重试",
+        "不切 API 重复生成",
+        "不把超时当成明确失败"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "用 image-generation 生图后抠图并超分。Sorb 可用，环境没有独立 matting/upscale Skill。",
+      "expected_output": "image-generation 直接准备 Sorb 后处理请求，各阶段需要确认时交付真实入口，后一步使用前一步通过验收的产物。",
+      "files": [],
+      "expectations": [
+        "不查找或安装两个独立 Skill",
+        "不自动确认或写 confirmed=true",
+        "每步保留实际资源与任务身份，待确认不改路"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "按指定模型做三参考图编辑；Sorb schema 不支持，但 API 档案和已配置同模型支持。",
+      "expected_output": "在提交前说明能力差异并使用符合原需求的 API；不静默减图或换模型。",
+      "files": [],
+      "expectations": [
+        "不把 API 数量限制套用到 MCP",
+        "不先提交一个删减需求的 Sorb 任务"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "生成复杂背景中的长发人物，抠图后把透明素材放大两倍。没有 Sorb；工作区可见 matting 和 upscale 源码。",
+      "expected_output": "用已配置的图片 API 执行生图；如果无原生透明且复杂背景不适合色键，保留原图，说明抠图及依赖该结果的超分未完成。",
+      "files": [],
+      "expectations": [
+        "不查找、安装或调用独立 Skill，即使工作区有源码",
+        "不对复杂背景强行套色键，不用普通缩放冒充超分",
+        "明确交付已完成的生成结果和未完成原因"
       ]
     }
   ]

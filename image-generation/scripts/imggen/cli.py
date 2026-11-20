@@ -21,7 +21,6 @@ from imggen.interactive import (
     parse_canvas_size,
     parse_point,
 )
-from imggen.matting_bridge import remove_background
 from imggen.models import CapabilityError, ImageRequest, ImggenError
 from imggen.output import (
     output_paths,
@@ -129,19 +128,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     remove = sub.add_parser(
         "remove-background",
-        help="Use configured matting-api, or fall back to the existing chroma-key",
+        help="Remove a solid background locally with soft chroma-key",
     )
     remove.add_argument("--input", required=True)
     remove.add_argument("--out", required=True)
+    remove.add_argument("--no-matting", action="store_true", help=argparse.SUPPRESS)
     remove.add_argument(
-        "--config", help="Shared agent_config.toml containing [matting]"
+        "--no-fallback", action="store_true", help="Reject local chroma-key"
     )
-    remove.add_argument("--method")
-    remove.add_argument("--model")
-    remove.add_argument("--parameters-json")
-    remove.add_argument("--reprocess", action="store_true")
-    remove.add_argument("--no-matting", action="store_true")
-    remove.add_argument("--no-fallback", action="store_true")
     remove.add_argument("--fallback-key-color", default="#00ff00")
     remove.add_argument(
         "--fallback-auto-key", choices=["none", "corners", "border"], default="border"
@@ -570,26 +564,45 @@ def _chroma_key(args: argparse.Namespace) -> None:
 
 
 def _remove_background(args: argparse.Namespace) -> None:
-    result = remove_background(
-        args.input,
-        args.out,
-        config_path=args.config,
-        method=args.method,
-        model=args.model,
-        parameters_json=args.parameters_json,
-        reprocess=args.reprocess,
-        use_matting=not args.no_matting,
-        fallback=not args.no_fallback,
-        fallback_key_color=args.fallback_key_color,
-        fallback_auto_key=args.fallback_auto_key,
-        fallback_tolerance=args.fallback_tolerance,
-        fallback_transparent_threshold=args.fallback_transparent_threshold,
-        fallback_opaque_threshold=args.fallback_opaque_threshold,
-        fallback_edge_feather=args.fallback_edge_feather,
-        fallback_edge_contract=args.fallback_edge_contract,
-        force=args.force,
-        dry_run=args.dry_run,
-    )
+    source = Path(args.input).expanduser().resolve()
+    output = Path(args.out).expanduser().resolve()
+    if not source.is_file():
+        raise ImggenError(f"输入图片不存在: {source}")
+    if output.suffix.lower() != ".png":
+        raise ImggenError("remove-background 输出必须使用 .png")
+    if output.exists() and not args.force:
+        raise ImggenError(f"输出已存在，拒绝覆盖: {output}")
+    if args.no_fallback:
+        raise ImggenError("remove-background 仅支持本地色键，已通过 --no-fallback 禁用")
+
+    result = {
+        "backend": "chroma-key-dry-run" if args.dry_run else "chroma-key",
+        "fallback_reason": "remove-background 仅执行本地色键",
+    }
+    if args.dry_run:
+        result.update(
+            input=str(source),
+            output=str(output),
+            auto_key=args.fallback_auto_key,
+            key_color=args.fallback_key_color,
+        )
+    else:
+        result.update(
+            remove_chroma_key(
+                str(source),
+                str(output),
+                key_color=args.fallback_key_color,
+                auto_key=args.fallback_auto_key,
+                tolerance=args.fallback_tolerance,
+                soft_matte=True,
+                transparent_threshold=args.fallback_transparent_threshold,
+                opaque_threshold=args.fallback_opaque_threshold,
+                edge_feather=args.fallback_edge_feather,
+                edge_contract=args.fallback_edge_contract,
+                spill_cleanup=True,
+                force=args.force,
+            )
+        )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
