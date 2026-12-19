@@ -1,0 +1,11 @@
+[[rules]]
+name = "正式交付"
+pattern = "*/releases/*"
+action = "protect"
+
+[[rules]]
+name = "临时验收副本，保留最近两个"
+pattern = "*/outputs/qa/v*"
+keep_latest = 2
+keep_days = 7
+action = "recommend"

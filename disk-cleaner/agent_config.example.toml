@@ -1,0 +1,4 @@
+[disk_cleaner]
+# 全局文件可改变个人配置目录，项目文件只能追加保护路径。
+config_dir = "~/.config/disk-cleaner"
+protect = ["~/Documents/Protected"]
