@@ -42,6 +42,7 @@ class FakeSource:
         remote_path: str,
         *,
         overwrite: bool = False,
+        staged: bool = False,
     ) -> RemoteFile:
         assert local_path.read_bytes() == b"video"
         assert remote_path == "/shows/demo/output.mp4"

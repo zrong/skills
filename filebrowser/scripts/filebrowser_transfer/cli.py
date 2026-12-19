@@ -61,7 +61,9 @@ def build_parser() -> argparse.ArgumentParser:
     put.add_argument("local_path", help="Existing local file path")
     put.add_argument("remote_path", help="Absolute FileBrowser destination file path")
     put.add_argument("--source", help="Configured FileBrowser source name")
-    put.add_argument("--overwrite", action="store_true")
+    mode = put.add_mutually_exclusive_group()
+    mode.add_argument("--overwrite", action="store_true")
+    mode.add_argument("--staged", action="store_true", help="Upload to a fresh path then rename")
     put.add_argument("--dry-run", action="store_true")
     put.add_argument("--json", action="store_true")
 
@@ -360,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
                 remote_path,
                 source_name=source_name,
                 overwrite=bool(args.overwrite),
+                staged=bool(args.staged),
             )
             _print_payload(cast(dict[str, object], asdict(result)), as_json=as_json)
             return 0

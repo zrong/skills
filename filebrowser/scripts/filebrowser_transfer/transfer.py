@@ -50,6 +50,7 @@ class FileSource(Protocol):
         remote_path: str,
         *,
         overwrite: bool = False,
+        staged: bool = False,
     ) -> RemoteFile: ...
 
 
@@ -234,6 +235,7 @@ class TransferService:
         *,
         source_name: str | None = None,
         overwrite: bool = False,
+        staged: bool = False,
     ) -> PutResult:
         plan = self.put_plan(local_path, remote_path, source_name=source_name)
         source_config = self.config.source(plan.source_name)
@@ -242,6 +244,7 @@ class TransferService:
                 Path(plan.local_path),
                 plan.remote_path,
                 overwrite=overwrite,
+                staged=staged,
             )
         if remote.size != plan.size:
             raise RuntimeError(

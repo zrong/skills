@@ -303,3 +303,47 @@ def test_upload_verification_propagates_error_without_retry(tmp_path: Path, stat
     ):
         client.upload_file(local, "/a.txt")
     assert seen == ["/api/resources"] * 3 + ["/api/resources/download"]
+
+
+@pytest.mark.parametrize("truncated", [True, False])
+def test_staged_upload_checks_stream_before_rename(tmp_path: Path, truncated: bool) -> None:
+    local = tmp_path / "a.mp4"
+    local.write_bytes(b"abcdef")
+    files: dict[str, bytes] = {}
+    dirs: set[str] = set()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "PATCH":
+            import json
+
+            item = json.loads(request.content)["items"][0]
+            assert item["fromPath"].startswith("/videos/upload-")
+            files[item["toPath"]] = files.pop(item["fromPath"])
+            return httpx.Response(200)
+        if request.url.path.endswith("/download"):
+            data = files[request.url.params["file"]]
+            return httpx.Response(200, stream=httpx.ByteStream(data[:3] if truncated else data))
+        path = request.url.params["path"]
+        if request.method == "POST":
+            if request.url.params.get("isDir"):
+                dirs.add(path)
+            else:
+                assert "/videos" in dirs
+                files[path] = files.get(path, b"") + request.content
+            return httpx.Response(200)
+        if path in files:
+            return httpx.Response(200, json={"type": "video/mp4", "size": 999})
+        if path in dirs:
+            return httpx.Response(200, json={"type": "directory"})
+        return httpx.Response(404)
+
+    with FileBrowserClient(
+        _config(upload_chunk_bytes=3), transport=httpx.MockTransport(handler)
+    ) as client:
+        if truncated:
+            with pytest.raises(FileBrowserError, match="size mismatch"):
+                client.upload_file(local, "/videos/a.mp4", staged=True)
+            assert "/videos/a.mp4" not in files
+        else:
+            assert client.upload_file(local, "/videos/a.mp4", staged=True).size == 6
+            assert files == {"/videos/a.mp4": b"abcdef"}

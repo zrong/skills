@@ -493,6 +493,7 @@ class FileBrowserClient:
         remote_path: str,
         *,
         overwrite: bool = False,
+        staged: bool = False,
     ) -> RemoteFile:
         """Stream a local file to FileBrowser and verify its remote size."""
         if not local_path.is_file():
@@ -502,7 +503,22 @@ class FileBrowserClient:
         destination = normalize_remote_path(remote_path)
         self._ensure_destination_writable(destination, overwrite=overwrite)
 
-        if size == 0 or size <= self.config.upload_chunk_bytes:
+        if staged:
+            if overwrite or destination == "/":
+                raise FileBrowserError("Staged upload requires a new file destination")
+            parent = PurePosixPath(destination).parent
+            for directory in [*reversed(parent.parents), parent]:
+                if str(directory) != "/":
+                    self.ensure_dir(str(directory))
+            temporary = str(parent / f"upload-{uuid4().hex}.tmp")
+            try:
+                self.upload_file(local_path, temporary)
+                self.move(temporary, destination)
+            except (FileBrowserError, httpx.HTTPError) as exc:
+                raise FileBrowserError(
+                    f"Staged upload failed; check temporary path {temporary}: {exc}"
+                ) from exc
+        elif size == 0 or size <= self.config.upload_chunk_bytes:
             self._upload_one(local_path, destination, overwrite=overwrite)
         else:
             self._upload_chunks(local_path, destination, size, overwrite=overwrite)
@@ -619,7 +635,14 @@ class FileBrowserClient:
             params={"source": remote.source, "file": remote.path},
         ) as response:
             self._raise_for_status(response, "verify FileBrowser upload")
-            return _non_negative_int(response.headers.get("content-length"))
+            length = _non_negative_int(response.headers.get("content-length"))
+            if length is not None and not response.headers.get("content-encoding"):
+                return length
+            total = 0
+            for chunk in response.iter_bytes():
+                total += len(chunk)
+                self._check_size(total)
+            return total
 
     def _write_stream(
         self,
