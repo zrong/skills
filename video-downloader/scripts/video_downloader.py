@@ -401,7 +401,7 @@ def _read_yt_dlp_metadata_line(line: str) -> dict:
     values: list[object] = []
     for value in parts:
         try:
-            values.append(json.loads(value))
+            values.append(None if value == "NA" else json.loads(value))
         except json.JSONDecodeError as exc:
             raise ValueError("yt-dlp metadata record contains invalid JSON") from exc
     return dict(zip(YT_DLP_METADATA_FIELDS, values))
@@ -415,7 +415,7 @@ def sync_yt_dlp_metadata_sidecars(
         return []
     sidecars: list[Path] = []
     for line_number, line in enumerate(
-        metadata_output_path.read_text(encoding="utf-8").splitlines(),
+        metadata_output_path.read_text(encoding="utf-8-sig").split("\n"),
         start=1,
     ):
         if not line.strip():
@@ -1351,6 +1351,168 @@ def command_refresh_wx_channels_cookie(args: argparse.Namespace) -> int:
     return 0
 
 
+def douyin_page_id(url: str) -> str:
+    parsed = urlparse(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname
+        not in {"www.douyin.com", "douyin.com", "v.douyin.com", "www.iesdouyin.com"}
+        or parsed.username
+        or parsed.port not in (443, None)
+    ):
+        raise ValueError("需要抖音 HTTPS 作品链接")
+    match = re.fullmatch(r"/(?:share/)?(?:note|video)/([0-9]+)/?", parsed.path)
+    if match:
+        return match[1]
+    modal = parse_qs(parsed.query).get("modal_id", [""])[0]
+    return modal if re.fullmatch("[0-9]+", modal) else ""
+
+
+def douyin_item(payload: dict, expected: str) -> dict | None:
+    candidates = [payload.get("aweme_detail")]
+    for entry in (payload.get("loaderData") or {}).values():
+        if isinstance(entry, dict):
+            candidates.extend((entry.get("videoInfoRes") or {}).get("item_list") or [])
+    return next(
+        (
+            item
+            for item in candidates
+            if expected
+            and isinstance(item, dict)
+            and str(item.get("aweme_id")) == expected
+        ),
+        None,
+    )
+
+
+def download_douyin_asset(url: str, target: Path, kind: str) -> Path:
+    from urllib.request import HTTPRedirectHandler, build_opener
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    parsed = urlparse(url)
+    domains = (".douyinvod.com", ".douyinpic.com", ".byteimg.com")
+    if (
+        parsed.scheme != "https"
+        or not (parsed.hostname or "").endswith(domains)
+        or parsed.username
+        or parsed.port not in (443, None)
+    ):
+        raise ValueError("不支持的媒体地址")
+    if target.is_symlink() or (target.exists() and not target.is_file()):
+        raise ValueError("目标文件路径异常")
+    request = Request(url, headers={"Referer": "https://www.douyin.com/"})
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        part = Path(tmp) / "asset"
+        with build_opener(NoRedirect).open(request, timeout=90) as response:
+            mime = response.headers.get_content_type()
+            if response.status != 200 or not mime.startswith(kind + "/"):
+                raise ValueError("媒体响应类型异常")
+            if kind == "image":
+                suffix = {
+                    "image/jpeg": ".jpeg",
+                    "image/png": ".png",
+                    "image/webp": ".webp",
+                    "image/avif": ".avif",
+                }.get(mime)
+                if not suffix:
+                    raise ValueError("不支持的图片格式")
+                target = target.with_suffix(suffix)
+                if target.is_symlink() or (target.exists() and not target.is_file()):
+                    raise ValueError("图片路径异常")
+            elif mime != "video/mp4":
+                raise ValueError("不支持的视频格式")
+            with part.open("xb") as output:
+                shutil.copyfileobj(response, output)
+            size = part.stat().st_size
+            if not size or size != int(response.headers.get("Content-Length", size)):
+                raise ValueError("媒体下载不完整")
+        if target.exists():
+            import filecmp
+
+            if not filecmp.cmp(part, target, shallow=False):
+                raise ValueError("同名文件内容不同，请更换输出目录")
+        else:
+            os.link(part, target)
+    return target
+
+
+def download_douyin_browser(url: str, output: Path) -> list[Path]:
+    from playwright.sync_api import sync_playwright
+
+    requested = douyin_page_id(url)
+    if not requested and urlparse(url).hostname != "v.douyin.com":
+        raise ValueError("无法识别作品 ID")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        page = browser.new_page()
+        details = []
+
+        def collect(response):
+            parsed = urlparse(response.url)
+            if (
+                parsed.hostname == "www.douyin.com"
+                and response.ok
+                and parsed.path == "/aweme/v1/web/aweme/detail/"
+            ):
+                details.append(response)
+
+        page.on("response", collect)
+        page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        for _ in range(30):
+            page.wait_for_timeout(1000)
+            current = douyin_page_id(page.url)
+            if not current:
+                continue
+            if requested and current != requested:
+                raise ValueError("跳转后的作品 ID 不一致")
+            requested = current
+            item = douyin_item(page.evaluate("window._ROUTER_DATA || {}"), requested)
+            while details and not item:
+                item = douyin_item(details.pop().json(), requested)
+            if item:
+                break
+        else:
+            raise ValueError("没有匹配的公开作品数据，请检查链接或登录要求")
+        browser.close()
+
+    images = item.get("images") or []
+    stem = safe_media_stem(item.get("desc") or "抖音作品", requested)
+    if images:
+        folder = output / stem
+        if folder.is_symlink() or folder.resolve().parent != output.resolve():
+            raise ValueError("图集路径异常")
+        folder.mkdir(exist_ok=True)
+        paths = []
+        for i, image in enumerate(images, 1):
+            path = folder / f"{i:02d}.jpeg"
+            paths.append(download_douyin_asset(image["url_list"][0], path, "image"))
+        return paths
+    urls = item["video"]["play_addr"]["url_list"]
+    media = next(
+        (u for u in urls if (urlparse(u).hostname or "").endswith(".douyinvod.com")), ""
+    )
+    path = output / (stem + ".mp4")
+    if metadata_sidecar_path(path).is_symlink():
+        raise ValueError("元数据路径异常")
+    download_douyin_asset(media, path, "video")
+    write_video_metadata(
+        path,
+        {
+            "backend": "douyin-browser",
+            "platform": "douyin",
+            "media_id": requested,
+            "source_url": "https://www.douyin.com/video/" + requested,
+            "description": item.get("desc"),
+            "author_name": (item.get("author") or {}).get("nickname"),
+            "published_at": normalize_published_at(item.get("create_time")),
+        },
+    )
+    return [path]
+
+
 def command_download(args: argparse.Namespace) -> int:
     config_path = resolve_config_path(args.config)
     settings, _ = load_settings(config_path)
@@ -1362,6 +1524,17 @@ def command_download(args: argparse.Namespace) -> int:
     if not output_dir:
         output_dir = expand_path(settings.get("default_output_dir")) or (Path.home() / "Downloads" / "video-downloads")
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    if backend == "douyin-browser":
+        if args.comments or args.include_replies or args.with_assets or args.video_only or args.max_comments is not None:
+            die("浏览器备用模式仅支持作品媒体")
+        try:
+            paths = download_douyin_browser(args.url, output_dir)
+        except Exception as exc:
+            die(f"浏览器下载失败 ({type(exc).__name__})，请检查 Chromium、作品权限和网络")
+        for path in paths:
+            print(f"Downloaded file: {path}")
+        return 0
 
     if backend == "wx-channels":
         if not is_wx_channels_url(args.url):
@@ -1642,7 +1815,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     download = subparsers.add_parser("download", help="Download a URL")
     download.add_argument("url", help="Video URL to download")
-    download.add_argument("--backend", choices=("auto", "douyin", "wx-channels", "yt-dlp"), default="auto")
+    download.add_argument("--backend", choices=("auto", "douyin", "douyin-browser", "wx-channels", "yt-dlp"), default="auto")
     download.add_argument("--output-dir", help="Override output directory")
     asset_mode = download.add_mutually_exclusive_group()
     asset_mode.add_argument("--video-only", action="store_true", help="For douyin: video only")

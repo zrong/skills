@@ -17,13 +17,14 @@ description: |
 
 # Video Downloader Skill
 
-统一封装三类下载能力：
+统一封装四种下载后端：
 
 - `douyin-downloader`：优先用于抖音，支持封面、音乐、JSON、评论等附加资源（已集成到 `.runtime/douyin-downloader`）。
+- `douyin-browser`：抖音公开单作品的显式备用入口，使用 Playwright Chromium。
 - `wx_channels_download`：用于微信视频号 `weixin.qq.com/sph/` 分享链接，通过本地 API 解析并下载，不操作微信客户端。
 - `yt-dlp`：用于 yt-dlp 支持的网站视频下载。
 
-三个 backend 成功下载视频后，都会在媒体文件旁生成
+各后端成功下载视频后，都会在媒体文件旁生成
 `<媒体文件名>.metadata.json`。侧车记录可获得的标题、作者、平台、发布时间、
 时长、视频 ID、完整原始文案、话题和公开来源页，供 Immich 等下游 skill
 自动生成完整描述。字段契约见 `references/metadata-handoff.md`。
@@ -97,6 +98,20 @@ python3 scripts/video_downloader.py download "https://v.douyin.com/xxxx/" --back
 ```bash
 python3 scripts/video_downloader.py download "https://v.douyin.com/xxxx/" --backend douyin --with-assets --comments
 ```
+
+### 抖音公开作品备用下载与回传
+
+主入口需要 Python 3.13+。常规后端失败时，确认有权下载且已安装 Playwright Chromium，再显式使用独立的临时浏览器会话。
+
+```bash
+uv run --project scripts python scripts/video_downloader.py --non-interactive download "https://v.douyin.com/xxxx/" --backend douyin-browser --output-dir "$PWD/outputs/media"
+```
+
+仅处理页面返回且作品 ID 匹配的视频或图集。短链落地到推荐页时核对 `modal_id`，无法确认归属就停止。
+不带评论和附加资源选项。遇到登录、权限限制或格式不支持时停止并说明原因，不沿用其他作品。
+用户要求回传时使用已配置的 [filebrowser](https://github.com/zrong/skills/tree/main/filebrowser) 的 `put 本地文件 /目标目录/文件名 --staged`，确认最终路径和字节数。仅下载时不上传。
+
+小红书可优先使用原始分享短链，保留必要的链接参数，勿将敏感参数写入报告。yt-dlp 已下载媒体但元数据解析失败时，先核查文件与作品 ID，再按下文侧车格式补齐可核实字段，不重复下载或猜测作者。
 
 ### yt-dlp 支持站点
 

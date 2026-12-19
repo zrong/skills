@@ -402,5 +402,97 @@ class VideoDownloaderTests(unittest.TestCase):
         refresh.assert_not_called()
 
 
+class BrowserDownloadTests(unittest.TestCase):
+    def test_target_id_and_unrelated_recommendation(self):
+        vd = video_downloader
+        self.assertEqual(
+            vd.douyin_page_id("https://www.douyin.com/jingxuan?modal_id=42"), "42"
+        )
+        self.assertEqual(vd.douyin_page_id("https://www.douyin.com/note/42"), "42")
+        with self.assertRaises(ValueError):
+            vd.douyin_page_id("https://www.douyin.com.example.org/video/42")
+        payload = {"aweme_detail": {"aweme_id": "1"}}
+        self.assertIsNone(vd.douyin_item(payload, "42"))
+        payload["loaderData"] = {
+            "page": {"videoInfoRes": {"item_list": [{"aweme_id": 42}]}}
+        }
+        self.assertEqual(vd.douyin_item(payload, "42"), {"aweme_id": 42})
+
+    def test_missing_values_and_unicode_line_separator(self):
+        vd = video_downloader
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root / "test.mp4"
+            media.touch()
+            record = {"filepath": str(media), "description": "a\u2028b", "id": "42"}
+            state = root / "metadata"
+            state.write_text(
+                "\t".join(
+                    json.dumps(record[k], ensure_ascii=False) if k in record else "NA"
+                    for k in vd.YT_DLP_METADATA_FIELDS
+                ),
+                encoding="utf-8",
+            )
+            (path,) = vd.sync_yt_dlp_metadata_sidecars(state, root)
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf8"))["description"], "a\u2028b"
+            )
+
+    @patch("urllib.request.build_opener")
+    def test_invalid_endpoint_truncation_and_repeat(self, factory):
+        import io
+        from email.message import Message
+
+        vd = video_downloader
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "1.jpeg"
+            with self.assertRaises(ValueError):
+                vd.download_douyin_asset(
+                    "https://douyinpic.com.invalid/x", path, "image"
+                )
+            factory.assert_not_called()
+            url = "https://p.douyinpic.com/x"
+            for content in (b"a", b"ab", b"ab", b"cd"):
+                stream = io.BytesIO(content)
+                stream.status = 200
+                stream.headers = Message()
+                stream.headers["Content-Type"] = "image/webp"
+                stream.headers["Content-Length"] = "2"
+                factory.return_value.open.return_value = stream
+                if content != b"ab":
+                    with self.assertRaises(ValueError):
+                        vd.download_douyin_asset(url, path, "image")
+                else:
+                    self.assertEqual(
+                        vd.download_douyin_asset(url, path, "image").suffix, ".webp"
+                    )
+            self.assertEqual(path.with_suffix(".webp").read_bytes(), b"ab")
+
+    @patch("playwright.sync_api.sync_playwright")
+    @patch("video_downloader.download_douyin_asset")
+    def test_browser_video_and_gallery(self, download, playwright):
+        page = playwright.return_value.__enter__.return_value.chromium.launch.return_value.new_page.return_value
+        page.url = "https://www.douyin.com/video/42"
+        item = {
+            "aweme_id": "42",
+            "desc": "demo",
+            "video": {"play_addr": {"url_list": ["https://test.douyinvod.com/42"]}},
+        }
+        page.evaluate.return_value = {"aweme_detail": item}
+        download.side_effect = lambda url, path, kind: path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (video,) = video_downloader.download_douyin_browser(page.url, root)
+            self.assertEqual(video.suffix, ".mp4")
+            self.assertTrue(video_downloader.metadata_sidecar_path(video).is_file())
+            item["images"] = [{"url_list": ["https://p.douyinpic.com/1"]}]
+            (image,) = video_downloader.download_douyin_browser(page.url, root)
+            self.assertEqual(image.name, "01.jpeg")
+            with self.assertRaises(ValueError):
+                video_downloader.download_douyin_browser(
+                    "https://www.douyin.com/video/7", root
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
