@@ -136,7 +136,7 @@ class VideoDownloaderTests(unittest.TestCase):
             "https://example.com/video",
             metadata_path,
         )
-        self.assertEqual(command[1:3], ["-P", "D:/Downloads/video-downloads"])
+        self.assertEqual(command[1:3], ["-P", str(Path("D:/Downloads/video-downloads"))])
         self.assertEqual(command[3], "-o")
         self.assertTrue(command[4].endswith("/%(title)s [%(id)s].%(ext)s"))
         self.assertIn("--print-to-file", command)

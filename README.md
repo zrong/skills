@@ -226,6 +226,8 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 
 ### 2026-12-19
 
+- 修正 `video-downloader` 测试中 Windows 输出目录分隔符的预期。
+
 - `video-downloader` 新增抖音公开作品浏览器备用下载，核验作品 ID，兼容 yt-dlp 缺失字段及描述内的 Unicode 换行。
 
 - `filebrowser` 的 `put --staged` 支持临时路径上传、建目录及改名校验，缺少响应长度时按实际字节数核验。
