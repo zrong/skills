@@ -17,6 +17,10 @@ npx skills add zrong/skills --skill git-commit
 
 ## Skills
 
+### disk-cleaner
+
+[磁盘空间管理与清理](disk-cleaner/SKILL.md) 支持 macOS 空间增长分析、离线报告、重复检测、限时清理计划和校验归档。默认只读。
+
 ### git-commit
 
 Git 提交并打 CalVer 标签。
@@ -219,6 +223,10 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 - [`shared/agent-config`](shared/agent-config/README.md)：`agent_config.toml` 的跨平台查找、全局兜底、显式路径、配置示例和测试模板。创建新 skill 时复制实现，运行时不依赖仓库共享目录。
 
 ## 更新记录
+
+### 2026-12-19
+
+- 新增 `disk-cleaner`，支持 macOS 磁盘扫描、历史差异、预览进程审计、授权清理、归档恢复及脱敏报告。
 
 ### 2026-11-20
 
