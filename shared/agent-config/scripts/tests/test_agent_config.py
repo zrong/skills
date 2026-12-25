@@ -10,6 +10,20 @@ import agent_config  # noqa: E402
 
 
 class AgentConfigTests(unittest.TestCase):
+    def test_hermes_sibling_priority(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            skill = root / "hermes/skills/demo"
+            cwd = root / "work"
+            for base in (root / ".agents", skill.parent.parent, cwd):
+                scripts = base / "skills/tool/scripts"
+                scripts.mkdir(parents=True)
+                (scripts / "pyproject.toml").touch()
+                found = agent_config.find_skill_scripts(
+                    "tool", cwd=cwd, skill_dir=skill, home=root, env={})
+                self.assertEqual(found, scripts)
+
+
     def test_lookup_priority_and_global_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -67,6 +81,7 @@ class AgentConfigTests(unittest.TestCase):
     def test_missing_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / ".git").mkdir()  # 隔离外层工作区的真实配置
             kwargs = {
                 "cwd": root / "work",
                 "global_config": root / "global.toml",

@@ -46,7 +46,8 @@ filebrowser-transfer = { git = "https://github.com/zrong/skills.git", subdirecto
 1. 显式环境变量：`<SKILL_NAME>_SKILL_DIR`（例如 `FILEBROWSER_SKILL_DIR`、`OBJECT_STORAGE_SKILL_DIR`）
 2. 当前工作目录挂载点：`<cwd>/.agents/skills/<name>`、`<cwd>/.claude/skills/<name>`、`<cwd>/skills/<name>`
 3. 当前 Git 根目录挂载点：`<git_root>/.agents/skills/<name>`、`<git_root>/.claude/skills/<name>`、`<git_root>/skills/<name>`
-4. 用户全局挂载点（对应 `npx skills add https://github.com/zrong/skills -g`）：`~/.agents/skills/<name>`、`~/.claude/skills/<name>`
+4. 调用方传入 `skill_dir` 且其父目录名为 `skills` 时，检查同级 `<name>/scripts/`（包括 Hermes 独立安装）。
+5. 用户全局挂载点（对应 `npx skills add https://github.com/zrong/skills -g`）：`~/.agents/skills/<name>`、`~/.claude/skills/<name>`
 
 所有候选路径均自动跟随符号链接（`resolve()`）并校验 `marker`（默认为 `pyproject.toml`）存在。
 

@@ -213,6 +213,12 @@ def skill_candidates(
             candidates.append(root / agent_dir / "skills" / skill_name)
         candidates.append(root / "skills" / skill_name)
 
+    # Hermes 将独立安装的技能放在同一个 skills 目录，没有 Git 根目录。
+    if skill_dir:
+        parent = _absolute(skill_dir, base=working_dir).parent
+        if parent.name.casefold() == "skills":
+            candidates.append(parent / skill_name)
+
     for agent_dir in AGENT_DIRS:
         candidates.append(resolved_home / agent_dir / "skills" / skill_name)
 
