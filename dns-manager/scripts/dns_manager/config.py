@@ -26,6 +26,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class SkillConfig:
     provider: str
+    provider_type: str
     provider_settings: dict
     config_path: Path | None
     resolved: dict[str, bool]
@@ -48,8 +49,9 @@ def load_skill_config(
     skill_dir: Path,
     path: str | None = None,
     cwd: Path | None = None,
+    provider_override: str | None = None,
 ) -> SkillConfig:
-    """Load and validate the [dns-manager] section."""
+    """Load and validate a named provider from [dns-manager]."""
     try:
         section, config_path = load_section(
             SECTION,
@@ -67,27 +69,30 @@ def load_skill_config(
             "See agent_config.example.toml for the expected fields."
         )
 
-    provider = section.get("provider", DEFAULT_PROVIDER)
-    if not isinstance(provider, str) or provider not in PROVIDER_NAMES:
-        supported = ", ".join(sorted(PROVIDER_NAMES))
-        raise ConfigError(
-            f"Unsupported provider {provider!r}; supported: {supported}. "
-            f"Set [{SECTION}] provider in {config_path}."
-        )
+    provider = (
+        section.get("provider", DEFAULT_PROVIDER)
+        if provider_override is None
+        else provider_override
+    )
+    if not isinstance(provider, str) or not provider.strip():
+        raise ConfigError(f"Provider name must be a non-empty string in {config_path}.")
 
     settings = section.get(provider, {})
     if not isinstance(settings, dict):
         raise ConfigError(f"[{SECTION}.{provider}] must be a TOML table")
 
-    resolved = {
-        field: _resolve_secret(settings, field)[1]
-        for field in ("secret_id", "secret_key")
-    }
+    provider_type = settings.get("type", provider)
+    if not isinstance(provider_type, str) or provider_type not in PROVIDER_NAMES:
+        supported = ", ".join(sorted(PROVIDER_NAMES))
+        raise ConfigError(
+            f"Unsupported provider type {provider_type!r} for {provider!r}; "
+            f"supported: {supported}. Set type in [{SECTION}.{provider}] in {config_path}."
+        )
+
+    resolved = {field: _resolve_secret(settings, field)[1] for field in ("secret_id", "secret_key")}
     missing = [f for f, ok in resolved.items() if not ok]
     if missing:
-        env_hint = ", ".join(
-            f"{f}_env -> {settings.get(f + '_env', '<unset>')}" for f in missing
-        )
+        env_hint = ", ".join(f"{f}_env -> {settings.get(f + '_env', '<unset>')}" for f in missing)
         raise ConfigError(
             f"Provider {provider!r} is missing credentials: {', '.join(missing)} "
             f"(configure them in [{SECTION}.{provider}] or via env vars: {env_hint})"
@@ -99,6 +104,7 @@ def load_skill_config(
 
     return SkillConfig(
         provider=provider,
+        provider_type=provider_type,
         provider_settings=provider_settings,
         config_path=config_path,
         resolved=resolved,

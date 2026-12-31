@@ -14,16 +14,34 @@
 
 ## Section 结构
 
+同一服务商可以配置多个命名 provider。`[dns-manager]` 的 `provider` 是默认名称；
+各命名表中的 `type` 指定实际驱动，目前仅支持 `tencentcloud`：
+
 ```toml
 [dns-manager]
-provider = "tencentcloud"   # 必填：DNS 服务商，当前支持 tencentcloud
+provider = "tencentcloud-main"
 
-[dns-manager.tencentcloud]  # 每个服务商一个子表，key 与 provider 同名
+[dns-manager.tencentcloud-main]
+type = "tencentcloud"
 secret_id = ""              # 可选：直接填密钥（不推荐写进文件）
 secret_key = ""
-secret_id_env = "TENCENTCLOUD_SECRET_ID"    # 推荐：从环境变量读取
-secret_key_env = "TENCENTCLOUD_SECRET_KEY"
+secret_id_env = "TENCENTCLOUD_MAIN_SECRET_ID"    # 推荐：从环境变量读取
+secret_key_env = "TENCENTCLOUD_MAIN_SECRET_KEY"
+
+[dns-manager.tencentcloud-secondary]
+type = "tencentcloud"
+secret_id_env = "TENCENTCLOUD_SECONDARY_SECRET_ID"
+secret_key_env = "TENCENTCLOUD_SECONDARY_SECRET_KEY"
 ```
+
+临时使用另一个命名 provider 时，在子命令前传入：
+
+```bash
+dns-manager --provider tencentcloud-secondary list example.com --json
+```
+
+旧格式 `provider = "tencentcloud"` 配合 `[dns-manager.tencentcloud]` 仍然有效；
+省略 `type` 时，默认把 provider 名称当作驱动名。
 
 ### 凭据解析规则
 
@@ -48,7 +66,8 @@ secret_key_env = "TENCENTCLOUD_SECRET_KEY"
 ```json
 {
   "ok": true,
-  "provider": "tencentcloud",
+  "provider": "tencentcloud-main",
+  "provider_type": "tencentcloud",
   "config_path": "/Users/me/project/agent_config.toml",
   "credentials_resolved": {"secret_id": true, "secret_key": true},
   "provider_class": "TencentCloudDns"

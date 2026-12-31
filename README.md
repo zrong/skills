@@ -220,7 +220,7 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 - 幂等的 list / upsert / delete（unchanged / skipped 明确区分，重复执行无副作用），写操作支持 `--dry-run`
 - 纯标准库实现 TC3-HMAC-SHA256 签名直连腾讯云 OpenAPI，无第三方依赖
 - Provider 抽象 + registry，后续新增 aliyun/cloudflare 只需实现 `DnsProvider` 子类并注册
-- 凭据优先从环境变量读取（`TENCENTCLOUD_SECRET_ID/KEY`），复用 `shared/agent-config` 模板
+- 同一服务商可配置多个命名账户，使用 `--provider` 切换。每个账户通过 `secret_id_env` 和 `secret_key_env` 指定优先读取的环境变量
 
 ## 共享开发资源
 
@@ -230,6 +230,7 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 
 ### 2026-12-31
 
+- dns-manager 支持按名称选择 DNSPod 账户，保留原有单账户配置，`doctor` 分别报告账户名和驱动类型。
 - 新增 server-ops 和可独立引用的 server-core 包，提供服务器只读检查以及显式确认的变更入口。
 
 ### 2026-12-25

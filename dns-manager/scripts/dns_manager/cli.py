@@ -31,8 +31,9 @@ def _build_provider(args: argparse.Namespace):
     config = load_skill_config(
         SKILL_DIR,
         path=getattr(args, "config", None),
+        provider_override=getattr(args, "provider", None),
     )
-    return get_provider(config.provider, config.provider_settings), config
+    return get_provider(config.provider_type, config.provider_settings), config
 
 
 def _as_dict(obj) -> dict:
@@ -41,15 +42,16 @@ def _as_dict(obj) -> dict:
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     try:
-        config = load_skill_config(SKILL_DIR, path=args.config)
+        config = load_skill_config(SKILL_DIR, path=args.config, provider_override=args.provider)
     except ConfigError as exc:
         _emit({"ok": False, "error": str(exc)}, args.json)
         return 1
-    provider = get_provider(config.provider, config.provider_settings)
+    provider = get_provider(config.provider_type, config.provider_settings)
     _emit(
         {
             "ok": True,
             "provider": config.provider,
+            "provider_type": config.provider_type,
             "config_path": str(config.config_path) if config.config_path else None,
             "credentials_resolved": config.resolved,
             "provider_class": type(provider).__name__,
@@ -61,9 +63,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def cmd_list(args: argparse.Namespace) -> int:
     provider, config = _build_provider(args)
-    records = provider.list_records(
-        args.domain, subdomain=args.subdomain, record_type=args.type
-    )
+    records = provider.list_records(args.domain, subdomain=args.subdomain, record_type=args.type)
     _emit(
         {
             "ok": True,
@@ -133,9 +133,7 @@ def cmd_delete(args: argparse.Namespace) -> int:
             args.json,
         )
         return 0
-    result = provider.delete_record(
-        args.domain, args.subdomain, args.type, value=args.value
-    )
+    result = provider.delete_record(args.domain, args.subdomain, args.type, value=args.value)
     _emit({"ok": True, "action": result.action, "result": _as_dict(result)}, args.json)
     return 0
 
@@ -148,6 +146,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="explicit non-interactive mode (default; the CLI never prompts)",
     )
     parser.add_argument("--config", help="explicit agent_config.toml path")
+    parser.add_argument(
+        "--provider", help="named provider table; defaults to [dns-manager].provider"
+    )
     parser.add_argument("--json", action="store_true", help="JSON output")
     sub = parser.add_subparsers(dest="command", required=True)
 

@@ -9,13 +9,23 @@
 # 不要在示例中填写真实密钥。
 
 [dns-manager]
-# DNS 服务商。当前支持 tencentcloud（DNSPod）；预留 aliyun、cloudflare 等。
-provider = "tencentcloud"
+# 默认使用的命名 provider。同一服务商可配置多个账户。
+provider = "tencentcloud-main"
 
-[dns-manager.tencentcloud]
+[dns-manager.tencentcloud-main]
+# type 对应实际驱动；当前支持 tencentcloud（DNSPod）。
+type = "tencentcloud"
 # 腾讯云 API 密钥（建议使用仅具备 DNSPod 权限的子账号密钥）。
 # 优先从环境变量解析：secret_id_env / secret_key_env 指定变量名。
 secret_id = ""
 secret_key = ""
-secret_id_env = "TENCENTCLOUD_SECRET_ID"
-secret_key_env = "TENCENTCLOUD_SECRET_KEY"
+secret_id_env = "TENCENTCLOUD_MAIN_SECRET_ID"
+secret_key_env = "TENCENTCLOUD_MAIN_SECRET_KEY"
+
+[dns-manager.tencentcloud-secondary]
+type = "tencentcloud"
+secret_id = ""
+secret_key = ""
+secret_id_env = "TENCENTCLOUD_SECONDARY_SECRET_ID"
+secret_key_env = "TENCENTCLOUD_SECONDARY_SECRET_KEY"
+# 使用第二个账户时，在子命令前增加：--provider tencentcloud-secondary

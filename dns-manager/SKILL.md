@@ -20,6 +20,11 @@ uv run --project {SKILL_DIR}/scripts dns-manager --non-interactive <command> --j
 [references/configuration.md](references/configuration.md)，模板见
 [agent_config.example.toml](agent_config.example.toml)。
 
+同一服务商可配置多个命名 provider，表中的 `type` 指定实际驱动。默认使用
+`[dns-manager]` 的 `provider`；临时切换时在子命令前增加
+`--provider <名称>`，例如 `dns-manager --provider tencentcloud-secondary list example.com --json`。
+显式指定空名称或未知账户时停止操作，不会回退到默认账户。
+
 ## 命令
 
 | 命令 | 作用 |
