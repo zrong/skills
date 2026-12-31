@@ -1,0 +1,13 @@
+[defaults]
+platform = "linux"
+[groups.web]
+tags = ["edge"]
+[hosts.demo]
+group = "web"
+connections.default = {ssh="demo"}
+connections.admin = {ssh="ops@demo"}
+caddy = {sudo=true}
+[hosts.storage]
+platform = "nas"
+layout.root = "/mnt/data"
+connections.default = {ssh="storage"}

@@ -17,6 +17,10 @@ npx skills add zrong/skills --skill git-commit
 
 ## Skills
 
+### server-ops
+
+[通用服务器运维](server-ops/SKILL.md) 提供 server_core 与 CLI，支持主机清单、SSH、Tailscale、容器、Caddy、TLS 证书核验和新机初始化。具体主机由使用方登记。
+
 ### disk-cleaner
 
 [磁盘空间管理与清理](disk-cleaner/SKILL.md) 支持 macOS 空间增长分析、离线报告、重复检测、限时清理计划和校验归档。默认只读。
@@ -223,6 +227,10 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 - [`shared/agent-config`](shared/agent-config/README.md)：`agent_config.toml` 的跨平台查找、全局兜底、显式路径、配置示例和测试模板。创建新 skill 时复制实现，运行时不依赖仓库共享目录。
 
 ## 更新记录
+
+### 2026-12-31
+
+- 新增 server-ops 和可独立引用的 server-core 包，提供服务器只读检查以及显式确认的变更入口。
 
 ### 2026-12-25
 
