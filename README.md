@@ -33,14 +33,6 @@ Git 提交并打 CalVer 标签。
 - 自动计算 CalVer 版本号（YY.WW.MICRO 格式）
 - 自动更新 README.md 记录变更
 
-### mcp-deploy
-
-MCP 服务器自动部署工具。
-
-- 当用户说"部署 MCP"、"安装 MCP"、"配置 MCP"时自动激活
-- 支持智谱 MCP、Minimax MCP、Gitea MCP 等平台的自动配置
-- 提供常用 MCP 的配置参考和部署流程
-
 ### email
 
 邮件处理工具（基于 IMAP）。搜索、读取、下载附件、移动邮件。
@@ -230,6 +222,7 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 
 ### 2026-12-31
 
+- 移除 os-use 和 mcp-deploy，保留已有 MCP 服务配置。
 - dns-manager 支持按名称选择 DNSPod 账户，保留原有单账户配置，`doctor` 分别报告账户名和驱动类型。
 - 新增 server-ops 和可独立引用的 server-core 包，提供服务器只读检查以及显式确认的变更入口。
 
