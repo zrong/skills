@@ -9,9 +9,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, cast
 
+import httpx
+
 from .agent_config import ConfigNotFoundError
 from .config import ConfigError, load_skill_config
-from .filebrowser import FileBrowserError, normalize_remote_path
+from .filebrowser import FileBrowserClient, FileBrowserError, normalize_remote_path
+from .inventory import diff
 from .models import ConfigurationError, SkillConfig
 from .object_storage import CliObjectStorageGateway, ObjectStorageError, ObjectStorageGateway
 from .transfer import TransferService
@@ -32,6 +35,27 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = subparsers.add_parser("doctor", help="Validate configuration without network access")
     doctor.add_argument("--json", action="store_true")
+
+    doctor.add_argument("--online", action="store_true")
+    doctor.add_argument("--source")
+    doctor.add_argument("--path")
+    for cmd in ("inventory", "checksum", "verify"):
+        check = subparsers.add_parser(cmd)
+        check.add_argument("--path", required=True)
+        check.add_argument("--source")
+        check.add_argument("--json", action="store_true")
+        if cmd == "verify":
+            check.add_argument("--sha256", required=True)
+        else:
+            check.add_argument("--recursive", action="store_true")
+            check.add_argument("--workers", type=int, choices=range(1, 9), default=2)
+            check.add_argument("--pattern")
+            if cmd == "inventory":
+                check.add_argument("--checksum", choices=["sha256"])
+    compare = subparsers.add_parser("diff")
+    compare.add_argument("--left", type=Path, required=True)
+    compare.add_argument("--right", type=Path, required=True)
+    compare.add_argument("--json", action="store_true")
 
     listing = subparsers.add_parser("list", help="List configured sources and upload targets")
     listing.add_argument("--json", action="store_true")
@@ -249,7 +273,9 @@ def _collect_durations(
 
     entries: list[dict[str, object]] = []
     top_metadata = payload.get("metadata")
-    if isinstance(top_metadata, dict) and isinstance(top_metadata.get("duration"), int):
+    if isinstance(top_metadata, dict) and isinstance(
+        cast(dict[str, object], top_metadata).get("duration"), int
+    ):
         name = payload.get("name")
         if isinstance(name, str) and name:
             entries.append({"name": name, "metadata": top_metadata})
@@ -266,7 +292,7 @@ def _collect_durations(
         metadata = item.get("metadata")
         if not isinstance(metadata, dict):
             continue
-        duration = metadata.get("duration")
+        duration = cast(dict[str, object], metadata).get("duration")
         if isinstance(duration, bool) or not isinstance(duration, (int, float)):
             continue
         if duration < 0:
@@ -320,9 +346,46 @@ def _run_cdn_command(
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "diff":
+            comparison = diff(args.left, args.right)
+            _print_payload(comparison, as_json=args.json)
+            return 0 if comparison["equal"] else 1
         config, config_path = load_skill_config(_optional_string(args, "config"))
         command = cast(str, args.command)
         as_json = bool(getattr(args, "json", False))
+        if command in {"checksum", "verify", "inventory"} or (command == "doctor" and args.online):
+            source = config.source(args.source)
+            report: dict[str, object] = {
+                "schema_version": 1,
+                "source": source.name,
+                "path": args.path,
+            }
+            with FileBrowserClient(source) as client:
+                if command == "doctor":
+                    if not any(x["name"] == source.source for x in client.list_sources()):
+                        raise FileBrowserError("当前账户无法看到指定 source")
+                    if args.path:
+                        client.info(args.path)
+                    report.update(
+                        visible=True,
+                        transport="https" if source.base_url.startswith("https://") else "http",
+                        tls_verified=source.verify_tls and source.base_url.startswith("https://"),
+                        path_checked=bool(args.path),
+                    )
+                elif command == "verify":
+                    report["match"] = client.verify(args.path, args.sha256)
+                elif command == "checksum" and not args.recursive and args.pattern is None:
+                    report["sha256"] = client.checksum(args.path)
+                else:
+                    report = client.inventory(
+                        args.path,
+                        recursive=args.recursive,
+                        pattern=args.pattern or "*",
+                        checksum="sha256" if command == "checksum" else args.checksum,
+                        workers=args.workers,
+                    )
+            _print_payload(report, as_json=as_json)
+            return 0 if report.get("complete", True) and report.get("match", True) else 1
         if command in {"doctor", "list"}:
             object_storage = CliObjectStorageGateway(config_path)
             _print_payload(_summary(config, config_path, object_storage), as_json=as_json)
@@ -523,6 +586,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         _print_payload(cast(dict[str, object], asdict(result)), as_json=as_json)
         return 0
+    except httpx.HTTPError as exc:
+        print(f"FileBrowser 请求失败 {type(exc).__name__}", file=sys.stderr)
+        return 1
     except (
         ConfigNotFoundError,
         ConfigError,

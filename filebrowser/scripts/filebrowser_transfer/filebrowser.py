@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import mimetypes
+import re
+import time
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
 from uuid import uuid4
@@ -14,6 +16,10 @@ from .models import FileBrowserSourceConfig, RemoteFile
 
 class FileBrowserError(RuntimeError):
     """Raised for FileBrowser configuration, protocol, and transfer errors."""
+
+
+class _TransientResponse(FileBrowserError):
+    """可重试的网关响应。仅供明确幂等的请求处理。"""
 
 
 def normalize_remote_path(value: str) -> str:
@@ -166,6 +172,37 @@ class FileBrowserClient:
         if not isinstance(value, dict):
             raise FileBrowserError("FileBrowser returned unexpected resource info")
         return cast(dict[str, object], value)
+
+    def checksum(self, path: str) -> str:
+        """向 Quantum 请求当前文件摘要。拒绝缺项和不合法摘要。"""
+        try:
+            data = self.info(path, checksum="sha256")
+        except (httpx.ConnectTimeout, _TransientResponse):
+            time.sleep(0.5)
+            data = self.info(path, checksum="sha256")
+        hashes = data.get("checksums")
+        value = cast(dict[str, object], hashes).get("sha256") if isinstance(hashes, dict) else None
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", value):
+            raise FileBrowserError(f"缺少有效的远端 SHA-256 {path}")
+        return value.lower()
+
+    def verify(self, path: str, expected: str) -> bool:
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+            raise FileBrowserError("预期 SHA-256 无效")
+        return self.checksum(path) == expected.lower()
+
+    def inventory(
+        self,
+        path: str,
+        *,
+        recursive: bool = False,
+        pattern: str = "*",
+        checksum: Literal["sha256"] | None = None,
+        workers: int = 2,
+    ) -> dict[str, object]:
+        from .inventory import inventory
+
+        return inventory(self, path, recursive, pattern, checksum, workers)
 
     def exists(self, path: str) -> bool:
         """Return True if ``path`` resolves to a file or directory on this source."""
@@ -332,7 +369,7 @@ class FileBrowserClient:
             return []
         if not isinstance(value, dict):
             return []
-        items = value.get("failed")
+        items = cast(dict[str, object], value).get("failed")
         if not isinstance(items, list):
             return []
         messages: list[str] = []
@@ -454,7 +491,9 @@ class FileBrowserClient:
             ("file", self._strip_source_prefix(item)) for item in files
         ]
         params += [("algo", algo), ("source", self.config.source)]
-        with self._client.stream("GET", "/api/resources/download", params=params) as response:
+        with self._client.stream(
+            "GET", "/api/resources/download", params=tuple(params)
+        ) as response:
             self._raise_for_status(response, "download FileBrowser bundle")
             return self._write_bundle(response, output, algo)
 
@@ -688,4 +727,6 @@ class FileBrowserClient:
             409: "FileBrowser reported a resource conflict",
             413: "FileBrowser rejected the file because it is too large",
         }.get(response.status_code, f"Failed to {operation}: HTTP {response.status_code}")
+        if response.status_code in {502, 503, 504}:
+            raise _TransientResponse(message)
         raise FileBrowserError(message)

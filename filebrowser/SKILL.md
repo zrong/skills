@@ -2,7 +2,7 @@
 name: filebrowser
 description: |
   FileBrowser Quantum 一体化 CLI。包含两类操作：
-    1) 文件管理：浏览（info/list-dir）、读写（update）、创建目录（mkdir）、删除（delete）、
+    1) 文件管理：远端 SHA-256、清单核验和差异比较、浏览（info/list-dir）、读写（update）、创建目录（mkdir）、删除（delete）、
        移动/重命名/复制（move）、搜索（search）、预览（preview）、多文件打包下载（download-files）、
        不下载读媒体时长（duration）。
     2) 传输分发：FileBrowser ↔ 本地（get/put），以及通过独立 object-storage Skill 将
@@ -29,7 +29,7 @@ uv run --project {SKILL_DIR}/scripts filebrowser --non-interactive <command>
 FileBrowser 配置见 [references/configuration.md](references/configuration.md)。S3/CDN 配置与上传
 语义见相邻 `object-storage` Skill。不要输出 FileBrowser API key、密码、S3 secret 或包含它们的异常详情。
 
-`upload`、`list`、`doctor` 和 `cdn` 会查找独立 `object-storage` Skill。优先读取
+`upload`、`list`、离线 `doctor` 和 `cdn` 会查找独立 `object-storage` Skill。优先读取
 `OBJECT_STORAGE_SKILL_DIR`，否则查找项目或用户 Skills 目录以及当前 Skills 仓库中的相邻目录。
 未安装时停止并说明安装位置；纯 FileBrowser 的 `get`、`put` 和文件管理命令不依赖它。
 
@@ -66,7 +66,7 @@ Quantum 与上游 filebrowser/filebrowser 的 REST API 不兼容。关键 API �
 - 资源元数据滞后：`list-dir` / `info` 返回的 `size` 来自服务端索引，文件被同名覆盖或
   删除重传后可能长期不更新——无 reindex API、不会自愈（实测差值数千字节且数小时后
   仍不恢复），`modified` 也可能停留在上一次写入。**判断远端内容是否变化时禁止用列表
-  size 比对**，必须以 `get` 实际下载的 Content-Length / 哈希为准；`get`/`put` 自身的
+  size 比对**，可用当前服务端 SHA-256 核验内容，实际字节数以 `get` 真实响应为准；`get`/`put` 自身的
   字节校验走真实响应，不受索引影响。
 
 大文件上传中断后，同一路径可能因残留分块会话返回 409，父目录缺失也可能导致 500。
@@ -110,6 +110,15 @@ Quantum 与上游 filebrowser/filebrowser 的 REST API 不兼容。关键 API �
 | `put` | 本地文件 → FileBrowser（单文件，**默认拒绝覆盖**） |
 | `upload` | FileBrowser 文件 → S3 target（**注意方向，与 `put` 相反**） |
 | `cdn purge-url` / `cdn purge-path` / `cdn prefetch` | 腾讯云 CDN 缓存管理 |
+
+## 只读核验
+
+- `checksum --source NAME --path FILE` 使用 Quantum 服务端 SHA-256。目录加 `--recursive` 或显式文件筛选模式。单层目录批量核验直接用 `inventory --path DIR --checksum sha256`。
+- `inventory --source NAME --path DIR [--recursive] [--pattern "*.mp4"] [--checksum sha256] [--workers 2] --json` 返回相对路径和索引大小，可选实时摘要。并发 1 到 8，默认 2。服务端哈希仅在连接超时及 502、503、504 时重试一次，鉴权错误和无效摘要不重试。单文件哈希失败会标记清单不完整并返回非零，目录异常时停止。
+- `verify --source NAME --path FILE --sha256 HEX` 实时校验，不匹配或无法判断时返回非零。
+- `diff --left FILE --right FILE --json` 离线比较同范围的完整 JSON 清单，区分单侧、相同、不同和未知。无摘要时不能按大小判等。只有全部相同才返回零。
+- `doctor --online --source NAME [--path PATH]` 联网验证账户可见性和可选路径可读性。根据 tls_verified 确认证书是否校验。默认 doctor 仍为离线检查。
+- 以上新增接口不依赖 object-storage 或 SSH。共享 FileBrowserClient 提供 checksum、verify 和 inventory。只需指纹时不取文件体。哈希只证明内容，不能推断实际大小、时长或备份可恢复性。重要覆盖、去重和删除前遵守业务要求的独立回读。
 
 ## 文件管理示例
 
