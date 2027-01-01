@@ -1,6 +1,6 @@
 ---
 name: server-ops
-description: 跨项目服务器运维和 Python server_core 公共库。用于 Linux、NAS、Windows 主机清单、SSH 跳板与传输、Tailscale、目录布局、磁盘、Docker Compose、systemd、Caddy、TLS 签发续期检查、备份校验、健康采样及 Debian 和 Ubuntu 新机初始化。具体机器和应用流程由使用方维护。
+description: 跨项目服务器运维和 Python server_core 公共库。用于 Linux、NAS、Windows 主机清单、SSH 跳板与传输、Tailscale、目录布局、磁盘、Docker Compose、systemd、Caddy、TLS 签发续期检查、批量文件 SHA-256、备份校验、健康采样及 Debian 和 Ubuntu 新机初始化。具体机器和应用流程由使用方维护。
 ---
 
 # 服务器运维
@@ -27,9 +27,13 @@ uv run --project "$S" server-ops --ssh demo storage status --non-interactive --j
 | 任务 | 参考 |
 | --- | --- |
 | 配置和身份 | [清单](references/inventory.md)、[访问](references/access.md)、[路径](references/layout.md) |
-| 调用与传输 | [CLI](references/cli.md)、[SDK](references/sdk.md)、[传输](references/transport.md) |
+| 调用与传输（含 Windows 脚本标准输入） | [CLI](references/cli.md)、[SDK](references/sdk.md)、[传输](references/transport.md) |
 | 系统与网络 | [新机](references/bootstrap.md)、[Tailscale](references/tailscale.md)、[Docker 和服务](references/docker.md) |
 | 入口与告警 | [Caddy](references/caddy.md)、[证书](references/certificates.md)、[监控](references/monitoring.md) |
+
+## 受限目录批量核验
+
+Linux 和 Linux NAS 使用 [SDK](references/sdk.md) 的 inspect_files。只接受可信适配器指定的实际挂载、目录根和相对文件名，不自动跟随链接或跨子挂载。空列表检查挂载和剩余空间。可选 duration=True 对 MP4 经已打开的文件描述符使用 ffprobe 测时。失败项不得作为内容一致的证据。
 
 ## 验证与限制
 

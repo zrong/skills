@@ -35,3 +35,12 @@ class Verification(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(len(result["sites"]), 2)
         self.assertEqual(result["checked"], 2)
+
+    def test_windows_stdin(self):
+        host = Server.direct("demo", "windows")
+        host.run = Mock()
+        host.script("[Console]::In.ReadToEnd()", stdin=b"only-stdin")
+        self.assertEqual(host.run.call_args.kwargs["data"], b"only-stdin")
+        self.assertNotIn("only-stdin", host.run.call_args.args[0])
+        with self.assertRaises(ValueError):
+            Server.direct("demo").script("true", stdin=b"ignored")

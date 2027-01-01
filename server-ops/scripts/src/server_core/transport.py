@@ -160,7 +160,7 @@ class Server:
             timeout=timeout,
         )
 
-    def script(self, body, timeout=90):
+    def script(self, body, timeout=90, *, stdin=b""):
         if self.host["platform"] == "windows":
             text = base64.b64encode(
                 (
@@ -170,8 +170,9 @@ class Server:
             ).decode()
             return self.run(
                 "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + text,
-                timeout=timeout,
+                timeout=timeout, data=stdin,
             )
+        require(not stdin, "POSIX 脚本已使用标准输入")
         return self.run("sh -se", data=body.encode(), timeout=timeout)
 
     def sha256(self, remote):
