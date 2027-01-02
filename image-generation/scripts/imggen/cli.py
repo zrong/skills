@@ -132,7 +132,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     remove.add_argument("--input", required=True)
     remove.add_argument("--out", required=True)
-    remove.add_argument("--no-matting", action="store_true", help=argparse.SUPPRESS)
     remove.add_argument(
         "--no-fallback", action="store_true", help="Reject local chroma-key"
     )

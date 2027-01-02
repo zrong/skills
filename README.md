@@ -91,14 +91,14 @@ Git 提交并打 CalVer 标签。
 
 ### image-generation
 
-AI 图片生成与编辑工具，Agent 默认优先 Sorb MCP；用户指定 API 或 Sorb 不满足需求时，通过独立 CLI 的 OpenAI、Gemini、Seedream adapter 调用图片 API。
+AI 图片生成与编辑工具，默认优先宿主内置能力，其次按官方 Skill 使用 Sorb。用户指定 API 或前两项不满足需求时，通过独立 CLI 的 OpenAI、Gemini、Seedream adapter 调用图片 API。
 
 - 当用户说"生成图片"、"改图"、"参考图编辑"、"封面图"、"Gemini 生图"、"Seedream"时自动激活
 - API 连接配置地址、凭据与精确模型绑定，协议及能力由随包分发的入口档案维护
 - 支持生成、mask/多参考图编辑、JSONL 并发、downscale、去背景和防覆盖输出
 - 支持 Seedream 5.0 Pro 点选/框选坐标协议与可恢复的连续编辑 session
 - API 入口使用内置能力档案校验参数；Sorb 按实时能力与 schema 调用，互不套用参数限制
-- 生图流程内按需通过 Sorb MCP 抠图或超分。Sorb 不可用时，仅对适合的纯色背景使用内置色键，否则保留原图并说明未完成的步骤。
+- 抠图按宿主精确抠图、Sorb 内置服务、本地色键依次选择。保留原图并说明缺失能力。
 
 ### matting
 
@@ -231,6 +231,8 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 ### 2027-01-02
 
 - **spritesheet** 新增精确抽帧和独立色键命令，保留原始时基和透明图来源，兼容原拼图入口。
+
+- **image-generation** 优先使用宿主生图，Sorb 操作由官方 Skill 处理，保留自配图片 API 和单图色键命令。
 
 - **server-ops** 增加基于私有 inventory 的 Compose 版本检查，核对运行镜像、配套容器和上游稳定版。
 - **filebrowser** 和 **vikunja** 增加只读检查与升级手册，分别说明文件内容核验和数据库、附件的恢复条件。

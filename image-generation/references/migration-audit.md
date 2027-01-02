@@ -1,6 +1,6 @@
 # System imagegen 迁移审计
 
-源目录只读：`/Users/zrong/.codex/skills/.system/imagegen/`。
+源目录只读：`~/.codex/skills/.system/imagegen/`。
 
 ## 2026-11-17：恢复公共 skill 的通用边界
 

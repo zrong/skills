@@ -7,14 +7,9 @@ from PIL import Image
 from imggen.cli import main
 
 
-def test_remove_background_uses_local_chroma_even_with_matting_path(
+def test_remove_background_uses_local_chroma_without_subprocess(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
-    project = tmp_path / "matting" / "scripts"
-    project.mkdir(parents=True)
-    (project / "pyproject.toml").touch()
-    monkeypatch.setenv("MATTING_SKILL_DIR", str(project.parent))
-
     def unexpected_subprocess(*args, **kwargs):
         raise AssertionError("remove-background must run locally")
 
@@ -41,7 +36,7 @@ def test_remove_background_dry_run_and_no_fallback(tmp_path: Path, capsys) -> No
     Image.new("RGB", (16, 16), (0, 255, 0)).save(source)
     args = ["remove-background", "--input", str(source), "--out", str(output)]
 
-    assert main([*args, "--no-matting", "--dry-run"]) == 0
+    assert main([*args, "--dry-run"]) == 0
     assert json.loads(capsys.readouterr().out)["backend"] == "chroma-key-dry-run"
     assert main([*args, "--no-fallback"]) != 0
     assert "--no-fallback" in capsys.readouterr().err

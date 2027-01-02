@@ -87,7 +87,7 @@ imggen remove-background --input source.png --out transparent.png \
   [--fallback-edge-contract 0] [--dry-run] [--force]
 ```
 
-这是保留的本地色键入口，默认从边框取样，启用软抠图与去溢色，输出固定为 PNG。适用于均匀纯色背景，生成后检查透明像素、主体和边缘。旧 `--no-matting` 仍可传入，`--no-fallback` 会拒绝本地色键。传入旧服务配置或算法参数（`--config`、`--method`、`--model`、`--parameters-json`、`--reprocess`）会报错。Sorb 抠图由 Skill 工作流调用。
+这是保留的本地色键入口，默认从边框取样，启用软抠图与去溢色，输出固定为 PNG。适用于均匀纯色背景，生成后检查透明像素、主体和边缘。`--no-fallback` 会拒绝本地色键。传入旧服务配置或算法参数（`--config`、`--method`、`--model`、`--parameters-json`、`--reprocess`）会报错。Sorb 抠图由 Skill 工作流调用。
 
 ## 模型档案与旧配置迁移
 

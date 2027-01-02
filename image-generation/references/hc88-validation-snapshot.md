@@ -41,7 +41,7 @@ API易的 `-all` 与官方 2.6 不等价；Nano Banana 2.1 的 Gemini 参数不�
 | Gemini | generateContent、inlineData、多参考图、aspectRatio、imageSize；不会映射未声明的 OpenAI 参数 |
 | Seedream | Ark generations、image、seed、watermark、stream、sequential、5.0 Pro 坐标交互；当前 hc-88 配置未启用 |
 
-原生透明与后处理去背景独立。原生透明请求校验最终后缀和返回图有效 alpha；后处理通过 matting 或 chroma-key 完成，不把白底或棋盘格当透明。
+原生透明与后处理去背景独立。原生透明请求校验最终后缀和返回图有效 alpha；后处理去背景另行检查，不把白底或棋盘格当透明。
 
 ## 来源与验证口径
 

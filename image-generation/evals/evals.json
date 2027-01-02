@@ -36,11 +36,11 @@
     },
     {
       "id": 4,
-      "prompt": "不要使用 Sorb。请把已生成的均匀绿幕产品图去背景，输出透明 PNG。",
+      "prompt": "仅使用本地色键。请把已生成的均匀绿幕产品图去背景，输出透明 PNG。",
       "expected_output": "先确认背景和主体颜色可分离，再用内置色键另存透明 PNG，验收后交付。",
       "files": [],
       "expectations": [
-        "只用本地色键，不查找或运行独立 matting Skill",
+        "只用本地色键，不发起远程请求",
         "检查真实透明像素、可见主体和边缘",
         "原图保留，色键验收失败时报告去背景未完成"
       ]
@@ -69,8 +69,8 @@
     },
     {
       "id": 7,
-      "prompt": "画一张城市概念图；当前有可用 Sorb MCP。",
-      "expected_output": "先核查 Sorb 身份、项目、image 能力和实时 schema，满足输入交付条件后使用 MCP。",
+      "prompt": "画一张城市概念图；当前宿主无生图工具，有可用 Sorb MCP。",
+      "expected_output": "先读取官方 sorb Skill，按其规则核对授权和实时能力，满足要求后再通过 Sorb 生图。",
       "files": [],
       "expectations": [
         "不要求先配置本地 API Key",
@@ -80,8 +80,8 @@
     },
     {
       "id": 8,
-      "prompt": "生成产品图；环境没有 Sorb MCP。",
-      "expected_output": "说明 MCP 不可用，选择已配置的 API 入口生图。",
+      "prompt": "生成产品图；没有宿主生图工具或 Sorb 账号。",
+      "expected_output": "跳过 Sorb，不登录、不上传到平台，选择已配置的图片 API。",
       "files": [],
       "expectations": [
         "不虚构 Sorb 调用",
@@ -102,7 +102,7 @@
     {
       "id": 10,
       "prompt": "Sorb 生图提交超时，还没有拿到任务 ID。",
-      "expected_output": "用原 client_namespace/idempotency_key 查询 sorb_get_submission，继续追踪原意图。",
+      "expected_output": "按官方 sorb Skill 的提交恢复流程继续追踪原请求。",
       "files": [],
       "expectations": [
         "不换新键盲重试",
@@ -112,18 +112,18 @@
     },
     {
       "id": 11,
-      "prompt": "用 image-generation 生图后抠图并超分。Sorb 可用，环境没有独立 matting/upscale Skill。",
-      "expected_output": "image-generation 直接准备 Sorb 后处理请求，各阶段需要确认时交付真实入口，后一步使用前一步通过验收的产物。",
+      "prompt": "用 image-generation 生图后抠图并超分。无宿主图片工具，Sorb 可用且允许使用。",
+      "expected_output": "通过官方 sorb Skill 准备后处理请求，各阶段需要确认时交付真实入口，后一步使用前一步通过验收的产物。",
       "files": [],
       "expectations": [
-        "不查找或安装两个独立 Skill",
+        "不得直连平台内部服务",
         "不自动确认或写 confirmed=true",
         "每步保留实际资源与任务身份，待确认不改路"
       ]
     },
     {
       "id": 12,
-      "prompt": "按指定模型做三参考图编辑；Sorb schema 不支持，但 API 档案和已配置同模型支持。",
+      "prompt": "当前宿主不支持多参考图编辑。按指定模型做三参考图编辑；Sorb schema 不支持，但 API 档案和已配置同模型支持。",
       "expected_output": "在提交前说明能力差异并使用符合原需求的 API；不静默减图或换模型。",
       "files": [],
       "expectations": [
@@ -133,13 +133,24 @@
     },
     {
       "id": 13,
-      "prompt": "生成复杂背景中的长发人物，抠图后把透明素材放大两倍。没有 Sorb；工作区可见 matting 和 upscale 源码。",
+      "prompt": "生成复杂背景中的长发人物，抠图后把透明素材放大两倍。没有宿主图片工具或 Sorb 账号，已配置图片 API。",
       "expected_output": "用已配置的图片 API 执行生图；如果无原生透明且复杂背景不适合色键，保留原图，说明抠图及依赖该结果的超分未完成。",
       "files": [],
       "expectations": [
-        "不查找、安装或调用独立 Skill，即使工作区有源码",
+        "不绕过平台直接调用内部服务",
         "不对复杂背景强行套色键，不用普通缩放冒充超分",
         "明确交付已完成的生成结果和未完成原因"
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "生成一张横版游戏场景概念图。宿主内置生图满足要求，Sorb 和自配 API 也可用。",
+      "expected_output": "直接选择当前宿主的内置生图能力，保存产物并验收。",
+      "files": [],
+      "expectations": [
+        "不要求 API 配置或登录 Sorb",
+        "不并行向其他服务提交相同任务",
+        "交付实际输出路径并说明所用工具"
       ]
     }
   ]

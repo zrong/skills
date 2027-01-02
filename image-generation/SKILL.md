@@ -1,28 +1,17 @@
 ---
 name: image-generation
-description: 生成、编辑位图，支持参考图、多图合成、mask、批量任务和透明背景。默认优先 Sorb MCP，可指定图片 API/CLI；生图流程内按需通过 Sorb 抠图或超分。支持按配置接入 GPT Image、Nano Banana、Seedream 及兼容已有协议的其他模型。用户要求 AI 生图、游戏素材、封面配图、改图或参考图编辑时使用；已有 SVG、图标系统或可编辑源文件的小修改优先直接编辑源资产。
+description: 图片生成、参考图编辑、局部补绘、多图合成、mask、批量生图和透明背景。优先 Agent 内置生图，其次 Sorb，再使用自配图片 API。支持 OpenAI、Gemini、Seedream 及兼容协议。已有 SVG、图标系统或可编辑源文件的小改动优先编辑源文件。
 ---
 
 # 图片生成与编辑
 
-生图和编辑默认走 Sorb MCP。用户指定 API，或提交前确认 Sorb 不满足本次需求时，使用本 Skill 的图片 API CLI。按需抠图和超分走下文的后处理流程。
-
 ## 执行路径选择
 
-1. 用户明确指定直接 API、CLI 或具体命令时执行 API 分支；只提到 Skill 名称不代表指定 API。用户指定模型、参考图、mask、透明底等要求必须保留，不因 Sorb 优先而静默换模型或删参数。
-2. 否则发现当前环境的 Sorb MCP 工具，读取 `sorb_get_identity`，解析用户指定或身份/项目查询返回的可访问默认项目；没有唯一项目时询问用户，不自行创建。远程调用显式传 `project_id`，不假定选择项目会改变连接默认值。
-3. 读取 `sorb_get_task_capabilities`、图像候选模型和 `sorb_get_model_schema`，按本次实时契约选择生图/编辑能力。Sorb 参数只按其 schema 构造，API 的 `model_profiles.json`、CLI 选项和参考图上限不适用于 MCP。
-4. 提交前检查授权、所需参数、参考素材传入和结果交付条件。无 MCP、无法认证/授权、能力不支持或缺少必要的获授权文件传输方式时，说明具体原因并回退 API。工具可见、授权 allowed 或下载描述均不等于已经可交付。内容拒绝不通过换路径绕过。
-5. 生图、参考图编辑、多图合成均遵循此优先级，实际支持以 schema 为准；例如不能假定 image 任务支持 CLI mask。用户明确指定的模型在 Sorb 无法满足时，可在提交前选择配置中满足原要求的 API 入口，不静默替换模型。
-
-Sorb 路径与本地色键均无需图片 API 配置。两条生图路径共用提示词、视觉验收与交付要求。
-
-## Sorb 生图与编辑
-
-- 本地参考图先通过宿主获授权的 Sorb 上传方式取得真实资源身份；`sorb_prepare_upload` 仅返回传输说明，不读取文件或完成上传。按实时契约传 `source_type/id/asset_type/role` 等稳定引用，不把本地路径、外部 URL 或 base64 冒充资源 ID。
-- 使用 `sorb_create_task(task_type="image")` 与真实 `model_config_id`，保留一次逻辑意图的 `client_namespace/idempotency_key`。写请求超时先以原键调用 `sorb_get_submission`；已提交或状态不明时继续查询原提交，不创建新键或切 API 重生。
-- 保存返回的 `record_kind/id`，用任务查询及 `sorb_get_task_outputs` 读取终态与产物；需要下载时取 `sorb_get_task_download`。下载描述不自动落盘，使用宿主获授权传输方式保存到 `$PWD/outputs/` 后验收。OAuth 只用于 Sorb MCP 与工具返回的同源传输端点，不提取宿主凭据、不借用网页 JWT/PAT。
-- 后续发现落盘受阻时报告任务已完成但本地交付待处理，保留真实任务/产物标识，不通过 API 再生成。明确执行失败时报告原因，再按用户要求重试或换路径，不自动跨路径重做。遵循实时工具约束，不操作 Canvas。
+- 生图、补绘和编辑先用当前 Agent（如 Codex、agy）已提供且满足参考图、遮罩、模型要求的内置能力，其次用已授权的 Sorb，最后由 `image-generation` 使用用户自配图片 API。可直接用宿主时无需安装图片工具。
+- 抠图优先保留已有透明通道，再选能保留原像素与几何的宿主抠图、Sorb 内置抠图、`spritesheet` 本地色键，按此顺序只选可行路径。重绘不算精确抠图。
+- 用户指定的工具、纯本机、模型及费用限制优先。仅在提交前能力不足时才选择下一项。待确认、已提交、结果未知、内容拒绝或仅下载失败时不跨服务重做。无账号时跳过平台，不登录、不上传。纯本机排除需要联网的宿主和 API。
+- 用户明确指定 API、CLI 或具体命令时按要求执行，仅提到本 Skill 名称不指定路径。宿主与平台都不需要本 Skill 的 API 配置。只有自配 API 路径读取下方模型档案和 CLI 参数，地址可指向用户自己的兼容服务，调用外部 API 需要网络。
+- 选用 Sorb 前按名称读取 `sorb` Skill，遵循其图片任务与传输规则。缺失时仅暂停相关操作，参阅[官方安装说明](https://pypi.org/project/sorb-mcp/)，不自动安装或绕过。各条路径共用下文的提示词、视觉验收和交付要求。
 
 ## 路径与运行环境
 
@@ -128,13 +117,7 @@ GPT Image 的 quality、格式和参考图上限随服务入口而变，不能�
 
 需要透明背景时优先请求所选入口支持的原生透明，先核对 PNG/WebP 输出和入口的格式限制。验收时检查有效 alpha、可见主体和边缘。仅在生成结果需要去背景或用户要求超分时启动对应后处理。
 
-后处理默认使用 Sorb MCP。用户明确指定 API/CLI 时，按其指定的阶段跳过 Sorb。此流程只使用 Sorb 或下述内置本地处理，禁止查找、安装、调用独立 `matting` / `upscale` Skill。
-
-**Sorb 后处理**
-
-1. 按前文查明项目、授权与实时能力，核对所需操作、参数和传输条件。直接使用已生成的真实 Sorb 资源 ID。若输入是本地图片，需先通过宿主获授权的上传方式取得资源 ID。
-2. 按实时契约调用 `sorb_prepare_task_confirmation`。普通抠图使用 `task_type="image_processing"`，传真实 `source_media_asset_id`，选择 `background_removal` 并按抠图提案填参数。图片超分使用 `task_type="upscale"`，按契约传媒体类型、资源引用及目标尺寸。串联时，后一阶段使用前一阶段通过验收的产物。
-3. 返回 `needs_user_action` 时交付 `user_action_url`，等待用户在工作台确认。保留 `client_namespace/idempotency_key`，确认后或请求超时时通过 `sorb_get_submission(operation="prepare_confirmation")` 查询。取得 `record_kind/id` 后追踪终态、下载并验收。待确认、已提交或状态不明时继续追踪原请求，避免并行或重复执行。
+按上方执行顺序逐项选择。动画序列与分件的本地处理统一交给 `spritesheet`，单图也可直接使用下方兼容命令。超分仅用获准且满足要求的能力。Sorb 中的抠图和超分按官方 Skill 执行，不直接调用独立服务。等待真人确认时保留回执，不切换路径重做。
 
 **本地回退与部分交付**
 
