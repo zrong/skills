@@ -67,6 +67,8 @@ class AgentConfigTests(unittest.TestCase):
     def test_missing_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            # 临时目录可能位于调用方仓库内，隔离其真实配置。
+            (root / ".git").mkdir()
             kwargs = {
                 "cwd": root / "work",
                 "global_config": root / "global.toml",
