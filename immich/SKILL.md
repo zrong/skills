@@ -1,12 +1,14 @@
 ---
 name: immich
-description: 将本地图像和视频上传到 Immich 服务器，并管理服务器端资产：批量上传、相簿（Album）批量创建/校验/共享、文件夹浏览、外部图库重扫、批量视觉打标（tag 管理）。网络资源下载由 video-downloader 负责；当用户提到"上传到 Immich"、"上传图片"、"备份照片"、"上传视频"、"下载视频并上传 Immich"、"扫描图库"、"文件夹"、"建相簿"、"共享相簿"、"打标签"、"给照片分类"、"标记建议删除"、"tag"时使用此技能。
+description: 将本地图像和视频上传到 Immich 服务器，并管理服务器端资产：批量上传、相簿（Album）批量创建/校验/共享、文件夹浏览、外部图库重扫、批量视觉打标（tag 管理）。网络资源下载由 video-downloader 负责；当用户提到"上传到 Immich"、"上传图片"、"备份照片"、"上传视频"、"下载视频并上传 Immich"、"扫描图库"、"文件夹"、"建相簿"、"共享相簿"、"打标签"、"给照片分类"、"标记建议删除"、"tag"时使用此技能。 支持 Docker Compose 服务端版本检查、升级、备份与回滚。
 metadata:
   argument_hint: "[upload|batch-upload|scan|folders|album-plan|album-sync|album-share|album-delete|tag-fetch|tags-ensure|tag-apply|tag-verify] ..."
 allowed-tools: Bash(uv run *), Read, Glob, Edit
 ---
 
 # Immich Skill
+
+服务端维护见[升级与恢复](references/upgrade.md)。`scripts/upgrade_check.py` 在 server-ops 环境中通过私有 inventory 只读检查版本，无需业务密钥。普通业务命令不依赖 SSH。
 
 将图像和视频上传到 Immich 服务器。
 
