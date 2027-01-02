@@ -140,6 +140,8 @@ AI 图片生成与编辑工具，Agent 默认优先 Sorb MCP；用户指定 API 
 
 FileBrowser Quantum 文件管理与传输工具。
 
+- [服务端升级与恢复](filebrowser/references/upgrade.md)支持核对 Quantum 稳定版、保护 SQLite 并验证文件内容。
+
 - 支持 Quantum V2 API key 认证，配置使用 `api_key` / `api_key_env`
 - 支持多个 FileBrowser source、远程文件管理，以及 FileBrowser 与本地之间的 get/put
 - `upload` 把远端文件流式暂存后委托给独立 object-storage，S3/CDN 配置不再重复维护
@@ -159,6 +161,8 @@ FileBrowser Quantum 文件管理与传输工具。
 
 将图像和视频上传到 Immich 服务器。
 
+- [服务端升级与恢复](immich/references/upgrade.md)支持核对主服务和机器学习版本，保护图库和数据库。
+
 - 当用户说"上传到 Immich"、"上传图片"、"备份照片"、"上传视频"、"下载视频并上传 Immich"时自动激活
 - 只负责本地文件上传；网络资源先由 video-downloader 下载，再将本地路径交给 immich
 - 支持批量上传、Album 管理、完整描述写入，并默认按本次上传时间排列资源
@@ -167,6 +171,8 @@ FileBrowser Quantum 文件管理与传输工具。
 ### jellyfin
 
 Jellyfin 媒体库命名与服务器维护工具。按 Jellyfin 标准重命名电影/剧集，并修复错误刮削。
+
+- [服务端升级与恢复](jellyfin/references/upgrade.md)支持检查官方镜像版本并验证媒体库、插件和播放状态。
 
 - 当用户需要整理 Jellyfin 媒体库、重命名媒体文件夹、获取/校验 IMDB ID、修复海报不更新、纠正错误刮削时自动激活
 - 支持解析 BT/字幕组命名风格（点分隔、中英混合、质量标记如 `1080P.X264.AAC`）
@@ -180,6 +186,8 @@ Jellyfin 媒体库命名与服务器维护工具。按 Jellyfin 标准重命名�
 ### vikunja
 
 Vikunja 任务管理工具，将已完成任务同步到 Joplin weekly 笔记。
+
+- [服务端升级与恢复](vikunja/references/upgrade.md)支持检查运行镜像版本并协调数据库迁移和附件恢复。
 
 - 当用户需要查看 Vikunja 项目/任务、同步任务到 Joplin 时自动激活
 - 支持列出项目和任务（按项目、完成状态、周过滤）
@@ -219,6 +227,12 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 - [`shared/agent-config`](shared/agent-config/README.md)：`agent_config.toml` 的跨平台查找、全局兜底、显式路径、配置示例和测试模板。创建新 skill 时复制实现，运行时不依赖仓库共享目录。
 
 ## 更新记录
+
+### 2027-01-02
+
+- **server-ops** 增加基于私有 inventory 的 Compose 版本检查，核对运行镜像、配套容器和上游稳定版。
+- **filebrowser** 和 **vikunja** 增加只读检查与升级手册，分别说明文件内容核验和数据库、附件的恢复条件。
+- **immich** 和 **jellyfin** 增加只读检查与升级手册，覆盖配套服务版本、媒体库与插件验收。Immich 本地脚本统一要求 Python 3.13 及以上。
 
 ### 2027-01-01
 
