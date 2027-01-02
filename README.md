@@ -19,7 +19,7 @@ npx skills add zrong/skills --skill git-commit
 
 ### server-ops
 
-[通用服务器运维](server-ops/SKILL.md) 提供 server_core 与 CLI，支持主机清单、SSH、Tailscale、容器、Caddy、TLS 证书核验和新机初始化。具体主机由使用方登记。
+[通用服务器运维](server-ops/SKILL.md) 提供 server_core 与 CLI，支持主机清单、SSH、Tailscale、容器、Caddy、TLS 证书核验和新机初始化。支持[离线镜像中转](server-ops/references/docker.md)、可信远端模块和 SMTP 认证检查。具体主机由使用方登记。
 
 ### disk-cleaner
 
@@ -179,7 +179,7 @@ Jellyfin 媒体库命名与服务器维护工具。按 Jellyfin 标准重命名�
 
 Vikunja 任务管理工具，将已完成任务同步到 Joplin weekly 笔记。
 
-- [服务端升级与恢复](vikunja/references/upgrade.md)支持检查运行镜像版本并协调数据库迁移和附件恢复。
+- [服务端升级与恢复](vikunja/references/upgrade.md)支持镜像版本检查、跨版本评估、只读验收以及 [PostgreSQL 隔离升级与回滚演练](vikunja/references/postgresql.md)。
 
 - 当用户需要查看 Vikunja 项目/任务、同步任务到 Joplin 时自动激活
 - 支持列出项目和任务（按项目、完成状态、周过滤）
@@ -221,6 +221,9 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 ## 更新记录
 
 ### 2027-01-02
+
+- **vikunja** 新增 API 与数据库只读验收、附件摘要比对、邮件认证检查和 PostgreSQL 隔离升级与回滚演练。仅同步周报需要 Joplin。
+- **server-ops** 新增按平台摘要中转 Docker 镜像、经私有清单运行可信远端模块和仅认证不发信的 SMTP 探针。
 
 - 移除独立 `matting` Skill、客户端、示例与测试。**image-generation** 和 **spritesheet** 保留本机色键处理。
 
