@@ -31,6 +31,10 @@ uv run --project "$S" server-ops --ssh demo storage status --non-interactive --j
 | 系统与网络 | [新机](references/bootstrap.md)、[Tailscale](references/tailscale.md)、[Docker 和服务](references/docker.md) |
 | 入口与告警 | [Caddy](references/caddy.md)、[证书](references/certificates.md)、[监控](references/monitoring.md) |
 
+## Compose 版本检查
+
+独立服务 Skill 可调用 [compose_release.check_cli](references/docker.md) 在本项目的 uv 环境中只读比较运行镜像和上游稳定版。按调用方 inventory 和 app 目录选择单个实例。服务特有的版本策略、备份、升级和恢复由调用方维护。
+
 ## 受限目录批量核验
 
 Linux 和 Linux NAS 使用 [SDK](references/sdk.md) 的 inspect_files。只接受可信适配器指定的实际挂载、目录根和相对文件名，不自动跟随链接或跨子挂载。空列表检查挂载和剩余空间。可选 duration=True 对 MP4 经已打开的文件描述符使用 ffprobe 测时。失败项不得作为内容一致的证据。
