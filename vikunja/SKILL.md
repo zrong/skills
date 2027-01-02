@@ -1,13 +1,17 @@
 ---
 name: vikunja
-description: Vikunja 任务管理工具，支持查看项目和任务，并将每周已完成的任务同步到 Joplin weekly 笔记。
+description: Vikunja 任务管理、Joplin 周报同步及 Docker Compose 服务端版本检查、升级、备份与回滚。
 ---
 
 # Vikunja Skill
 
 从自托管 Vikunja 实例读取任务，同步到 Joplin。
 
-## 前置依赖
+## 服务端维护
+
+服务端维护见[升级与恢复](references/upgrade.md)。只读入口为 `scripts/upgrade_check.py`，在独立 server-ops 环境中运行，必须指定私有 inventory、主机和 Compose 子目录。检查版本无需 Joplin 或业务 API 密钥，日常任务命令无需服务器权限。
+
+## 任务管理前置依赖
 
 - **joplin skill** 必须已安装（`https://github.com/zrong/skills`）
 - Vikunja 实例需要可访问
@@ -19,7 +23,7 @@ description: Vikunja 任务管理工具，支持查看项目和任务，并将�
 
 ```toml
 [vikunja]
-base_url = "https://nas.zengrong.net:8456/api/v1"
+base_url = "https://tasks.example.com/api/v1"
 api_key = ""
 api_key_env = "VIKUNJA_API_KEY"
 ```
@@ -58,4 +62,4 @@ Joplin 同步通过 joplin skill 读取 `[joplin]` 的 `api_key` / `api_key_env`
 
 1. `uv run --project vikunja/scripts vikunja/scripts/vikunja_tool.py list-projects`
 2. `uv run --project vikunja/scripts vikunja/scripts/vikunja_tool.py list-tasks --done --limit 5`
-3. `uv run --project vikunja/scripts vikunja/scripts/vikunja_tool.py sync-weekly`
+3. 仅在明确授权写入周报时运行 `sync-weekly`，升级验收不执行同步。
