@@ -12,3 +12,18 @@ docker 检查服务端版本、数据根、容器状态与 Compose 项目。imag
 - 不能由版本相等推断摘要相同、镜像已发布或应用可用。涉及变更前由服务 Skill 复查镜像摘要、授权、数据与恢复条件。离线验证见 `scripts/tests/test_compose_release.py`。
 
 服务适配器通过 channels 指定浮动标签，默认 latest 和 stable。仅对支持两段版本的项目启用 short=True，比较时补零。companion=(服务名, 镜像仓库) 要求检查同目录的配套容器，版本不一致或缺失即停止。需要专有实例保护的服务可自行核验当前版本，再调用 latest_release(repo, suffix) 和 compare_release(current, latest)。
+
+## 离线镜像中转
+
+目标主机无法直接拉取时，在控制端确认可信仓库、目标平台、正式版本和该平台的清单摘要。使用私有清单中的单台 Linux 主机或 NAS，确保清单的 tmp 目录已存在且两端有足够空间。控制端与目标端都需要 Docker，目标端需要 Python 3.8+。下列参数由调用方给出。
+
+```bash
+uv run --project "$S" python -m server_core.image_transfer --non-interactive \
+  --inventory "$INV" --host "$HOST" --purpose "$PURPOSE" \
+  --repository "$REPO" --tag "$VERSION" --digest "$DIGEST" --platform "$PLATFORM"
+```
+
+- 默认只解析清单和参数，输出 plan。获得镜像变更授权后追加 `--apply` 使用控制端已有的摘要引用。需要联网拉取时另外追加 `--pull`。没有 `--apply` 时不会拉取或连接主机。
+- 支持 linux/amd64 和 linux/arm64、数字或 v 加数字开头的版本标签、无端口仓库名。摘要格式为 sha256 加冒号和 64 位小写十六进制数。先用可信发布源核对平台清单，不要把多架构索引、镜像配置或传输包的摘要混用。
+- 本地按镜像 ID 导出无标签归档。压缩后经清单 SSH 传送，核对传输 SHA-256、平台、配置和有序文件系统层。containerd 返回清单 ID 时重导出核对配置。目标标签内容一致返回 unchanged，冲突即失败。不要并发改同一标签。
+- 退出 0 表示预览或导入完成，1 表示失败，2 表示参数缺失。导入失败可能留下无标签镜像，未经授权不清理。不会更新 Compose 或重启服务。切换前仍需核实实际镜像 ID 和业务版本。

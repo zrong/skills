@@ -1,6 +1,6 @@
 ---
 name: server-ops
-description: 跨项目服务器运维和 Python server_core 公共库。用于 Linux、NAS、Windows 主机清单、SSH 跳板与传输、Tailscale、目录布局、磁盘、Docker Compose、systemd、Caddy、TLS 签发续期检查、批量文件 SHA-256、备份校验、健康采样及 Debian 和 Ubuntu 新机初始化。具体机器和应用流程由使用方维护。
+description: 跨项目服务器运维和 Python server_core 公共库。用于 Linux、NAS、Windows 主机清单、SSH 跳板与传输、Tailscale、目录布局、磁盘、Docker Compose、离线镜像中转、SMTP 认证检查、systemd、Caddy、TLS 签发续期检查、批量文件 SHA-256、备份校验、健康采样及 Debian 和 Ubuntu 新机初始化。具体机器和应用流程由使用方维护。
 ---
 
 # 服务器运维
@@ -34,6 +34,8 @@ uv run --project "$S" server-ops --ssh demo storage status --non-interactive --j
 ## Compose 版本检查
 
 独立服务 Skill 可调用 [compose_release.check_cli](references/docker.md) 在本项目的 uv 环境中只读比较运行镜像和上游稳定版。按调用方 inventory 和 app 目录选择单个实例。服务特有的版本策略、备份、升级和恢复由调用方维护。
+
+按[离线镜像中转](references/docker.md)预览并按授权导入精确镜像。跨服务的可信远端模块和只认证不发信的 SMTP 检查见 [SDK](references/sdk.md)。只允许调用方提供固定的可信代码，不执行外部输入。
 
 ## 受限目录批量核验
 
