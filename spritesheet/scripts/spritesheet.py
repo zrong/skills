@@ -191,11 +191,19 @@ def generate_player(output_dir: Path, video_path: Path, cols: int, rows: int, to
 # ─── 主流程 ────────────────────────────────────────────────────────
 
 def main():
+    argv = sys.argv[1:]
+    if argv[:1] == ["--non-interactive"]:
+        argv = argv[1:]
+    if argv and argv[0] in ("extract", "matte"):
+        from frame_batch import main as batch_main
+        return batch_main(argv)
     parser = argparse.ArgumentParser(
         description="从视频中提取帧生成 spritesheet",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--non-interactive", action="store_true")
     parser.add_argument("--video", help="视频文件路径（--repack-dir 模式可不填）")
+    parser.epilog = "精确模式请用 extract --help 或 matte --help"
     parser.add_argument("--frames", type=int, default=8, help="提取帧数（默认 8）")
     parser.add_argument("--cols", type=int, default=4, help="spritesheet 列数（默认 4）")
     parser.add_argument("--bg-color", default="auto",
@@ -211,7 +219,7 @@ def main():
                         help="手动指定循环起始帧（覆盖自动检测）")
     parser.add_argument("--loop-end", type=int, default=None,
                         help="手动指定循环结束帧（覆盖自动检测）")
-    parser.add_argument("--output-dir", default=None, help="输出目录（默认：视频同目录下）")
+    parser.add_argument("--output-dir", default=None, help="输出目录（默认：工作目录 outputs/spritesheet 下）")
     parser.add_argument("--repack-dir", default=None,
                         help="重打包模式：指定已有输出目录，基于成品帧重新组合（与视频管线互斥）")
     parser.add_argument("--drop-frames", default=None,
@@ -295,7 +303,7 @@ def main():
     # 生成输出目录名：[视频名]-[width]x[height]-[帧数]f
     if args.output_dir is None:
         dir_name = f"{video_path.stem}-{frame_w}x{frame_h}-{len(cropped)}f"
-        output_dir = video_path.parent / dir_name
+        output_dir = Path.cwd() / "outputs" / "spritesheet" / dir_name
     else:
         output_dir = Path(args.output_dir)
 

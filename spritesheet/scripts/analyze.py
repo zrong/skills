@@ -153,7 +153,9 @@ def run_analyze(
             }
         )
 
-    out = video_path.with_suffix(".analysis.json")
+    root = Path.cwd() / "outputs" / "spritesheet"
+    root.mkdir(parents=True, exist_ok=True)
+    out = root / video_path.with_suffix(".analysis.json").name
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"  分析报告已写入: {out}")
 
