@@ -100,14 +100,6 @@ AI 图片生成与编辑工具，默认优先宿主内置能力，其次按官�
 - API 入口使用内置能力档案校验参数；Sorb 按实时能力与 schema 调用，互不套用参数限制
 - 抠图按宿主精确抠图、Sorb 内置服务、本地色键依次选择。保留原图并说明缺失能力。
 
-### matting
-
-独立 matting-api 抠图工具，为本地图片自动选择算法并输出透明 PNG。
-
-- 每次执行前读取服务状态、队列、实时 methods/models 与可证明兼容的组合
-- 检查已有 alpha、边框颜色/均匀度、绿蓝幕和亮度分布，自动选择 BiRefNet、InSPyReNet、Luma 或 CorridorKey 组合
-- 支持显式算法/模型、dry-run、异步任务轮询、透明 PNG 验证、原子写入和防覆盖
-
 ### upscale
 
 独立 upscale-api 图片与视频超分工具，支持本地文件和 FileBrowser 远端文件。
@@ -229,6 +221,8 @@ DNS 解析记录管理工具（腾讯云 DNSPod，可扩展多服务商）。
 ## 更新记录
 
 ### 2027-01-02
+
+- 移除独立 `matting` Skill、客户端、示例与测试。**image-generation** 和 **spritesheet** 保留本机色键处理。
 
 - **spritesheet** 新增精确抽帧和独立色键命令，保留原始时基和透明图来源，兼容原拼图入口。
 
