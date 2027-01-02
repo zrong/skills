@@ -1,7 +1,7 @@
 ---
 name: filebrowser
 description: |
-  FileBrowser Quantum 一体化 CLI。包含两类操作：
+  FileBrowser Quantum 一体化 CLI。支持 Docker Compose 服务端版本检查、升级、备份与回滚，日常操作包含：
     1) 文件管理：远端 SHA-256、清单核验和差异比较、浏览（info/list-dir）、读写（update）、创建目录（mkdir）、删除（delete）、
        移动/重命名/复制（move）、搜索（search）、预览（preview）、多文件打包下载（download-files）、
        不下载读媒体时长（duration）。
@@ -19,6 +19,8 @@ description: |
 # FileBrowser Skill
 
 ## 执行入口
+
+服务端维护见[升级与恢复](references/upgrade.md)。只读入口为 `scripts/upgrade_check.py`，在独立 server-ops 环境中运行，必须指定私有 inventory、主机和 Compose 子目录。文件命令 `update` 仅写文件。日常 API 命令不依赖服务器权限。
 
 ```bash
 uv run --project {SKILL_DIR}/scripts filebrowser --non-interactive <command>
@@ -124,32 +126,32 @@ Quantum 与上游 filebrowser/filebrowser 的 REST API 不兼容。关键 API �
 
 ```bash
 # 1) 读 SRT 内容（漫剧翻译场景）
-filebrowser info --source 项目 --path /虎澈漫剧/C01字幕/英文/孤岛05.srt --content --json
+filebrowser info --source 项目 --path /示例剧集/C01字幕/英文/样片05.srt --content --json
 
 # 2) 创建多语种字幕目录（已存在则直接返回原路径，不会重复创建）
-filebrowser mkdir --source 项目 --path /虎澈漫剧/C01字幕/巴西葡萄牙语SRT/ --json
+filebrowser mkdir --source 项目 --path /示例剧集/C01字幕/巴西葡萄牙语SRT/ --json
 
 # 3) 写回翻译后的 SRT（注意 --override）
-cat outputs/tmp/.../巴西葡萄牙语SRT/孤岛05.srt \
-  | filebrowser update --source 项目 --path /虎澈漫剧/C01字幕/巴西葡萄牙语SRT/孤岛05.srt --override --json
+cat outputs/tmp/.../巴西葡萄牙语SRT/样片05.srt \
+  | filebrowser update --source 项目 --path /示例剧集/C01字幕/巴西葡萄牙语SRT/样片05.srt --override --json
 
 # 4) 搜索远端文件
-filebrowser search --source 项目 --query 孤岛 --scope /虎澈漫剧 --json
+filebrowser search --source 项目 --query 样片 --scope /示例剧集 --json
 
 # 5) 打包下载一个项目的成片 + 字幕
 filebrowser download-files --source 项目 \
-  --files "项目::/虎澈漫剧/B06.../成片/EP01.mp4||项目::/虎澈漫剧/B06.../字幕/EP01.srt" \
+  --files "项目::/示例剧集/B06.../成片/EP01.mp4||项目::/示例剧集/B06.../字幕/EP01.srt" \
   --algo zip --output /tmp/B06.zip --json
 
 # 6) 重命名 / 复制（--action rename|copy）
-filebrowser move --source 项目 --from /虎澈漫剧/B06/old.mp4 --destination /虎澈漫剧/B06/new.mp4 \
+filebrowser move --source 项目 --from /示例剧集/B06/old.mp4 --destination /示例剧集/B06/new.mp4 \
   --action rename --json
 
 # 7) 不下载读某目录全部视频时长并求和
-filebrowser duration --source 项目 --path /虎澈漫剧/B06/成片/480p/ --json
+filebrowser duration --source 项目 --path /示例剧集/B06/成片/480p/ --json
 
 # 8) 只统计某前缀（如 99 开头）的视频时长；--pattern 为 fnmatch 通配符
-filebrowser duration --source 项目 --path /虎澈游戏/A07末日公路/成片/480p/ --pattern '99*' --json
+filebrowser duration --source 项目 --path /示例游戏/演示项目/成片/480p/ --pattern '99*' --json
 ```
 
 ## 传输分发工作流
