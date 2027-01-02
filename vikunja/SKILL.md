@@ -1,15 +1,23 @@
 ---
 name: vikunja
-description: Vikunja 任务管理、Joplin 周报同步及 Docker Compose 服务端版本检查、升级、备份与回滚。
+description: Vikunja 任务管理、Joplin 周报同步及 Docker Compose 服务端版本检查、只读验收、隔离升级演练、备份与回滚。
 ---
 
 # Vikunja Skill
 
-从自托管 Vikunja 实例读取任务，同步到 Joplin。
+读取自托管 Vikunja 的任务、按授权同步周报或维护服务。
 
 ## 服务端维护
 
 服务端维护见[升级与恢复](references/upgrade.md)。只读入口为 `scripts/upgrade_check.py`，在独立 server-ops 环境中运行，必须指定私有 inventory、主机和 Compose 子目录。检查版本无需 Joplin 或业务 API 密钥，日常任务命令无需服务器权限。
+
+| 需求 | 入口与权限 |
+| --- | --- |
+| 版本与跨版本风险 | `upgrade_check.py` 和[兼容性检查](references/upgrade-compatibility.md) |
+| 项目、任务、指定周和附件验收 | `upgrade_verify.py` 使用原 API Token。加 `--deep` 才通过 server-ops 和私有 inventory 核对数据库、容器及文件。可按授权检查[邮件认证](references/mailer.md)。 |
+| [PostgreSQL 隔离升级与回滚](references/postgresql.md) | `upgrade_rehearse.py` 默认仅计划。得到演练授权才加 `--apply`。生产切换和回滚按手册单独执行。 |
+
+服务端命令均支持 `--non-interactive`。禁止记录敏感配置、业务正文或原始异常。仅本地受保护的 outputs 可保存脱敏验收结果。服务器地址和目录沿用调用方私有 inventory。
 
 ## 任务管理前置依赖
 
@@ -63,3 +71,6 @@ Joplin 同步通过 joplin skill 读取 `[joplin]` 的 `api_key` / `api_key_env`
 1. `uv run --project vikunja/scripts vikunja/scripts/vikunja_tool.py list-projects`
 2. `uv run --project vikunja/scripts vikunja/scripts/vikunja_tool.py list-tasks --done --limit 5`
 3. 仅在明确授权写入周报时运行 `sync-weekly`，升级验收不执行同步。
+
+
+离线回归使用 `uv run --project "$APP" python -m unittest discover -s "$APP/tests" -v`，APP 指向本 Skill 的 scripts。使用 server-ops 时为其设置独立的 uv 环境并另跑该 Skill 的测试。正式维护前按升级手册验证适用条件。
