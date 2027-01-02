@@ -13,7 +13,7 @@ description: Vikunja 任务管理、Joplin 周报同步及 Docker Compose 服务
 
 ## 任务管理前置依赖
 
-- **joplin skill** 必须已安装（`https://github.com/zrong/skills`）
+- 仅 `sync-weekly` 需要安装 [Joplin Skill](https://github.com/zrong/skills/tree/main/joplin)。通过 `agent_config.find_skill_scripts` 按 JOPLIN_SKILL_DIR、项目注册、同级安装和全局目录查找。
 - Vikunja 实例需要可访问
 - 在 `agent_config.toml` 中配置 `[vikunja]` section
 
